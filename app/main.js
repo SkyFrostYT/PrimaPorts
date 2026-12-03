@@ -3,6 +3,7 @@
 const { app, BrowserWindow, ipcMain, Tray, Menu, Notification, dialog, nativeImage, shell, screen } = require('electron');
 const fs = require('fs');
 const path = require('path');
+const { fileURLToPath } = require('url');
 const { Core } = require('./core');
 const I18N = require('../ui/i18n.js');
 
@@ -23,12 +24,20 @@ if (!app.requestSingleInstanceLock()) { app.quit(); return; }
 app.setAppUserModelId('fr.primatoria.primaports');
 Menu.setApplicationMenu(null);
 
-let win, tray, core, quitting = false, toldAboutTray = false, theme = 'light';
+let win, tray, core, quitting = false, toldAboutTray = false, theme = 'light', lastBlur = 0;
 let L = I18N.create('fr');   // textes de la langue courante (menu de l'icône, notifications)
 const applyLang = () => { L = I18N.create(I18N.resolve(core.settings.lang, app.getLocale())); };
 
-const collectorDir = () => app.isPackaged ? path.join(process.resourcesPath, 'collector') : path.join(ROOT, 'collector');
+// Sources du collecteur : dans app.asar une fois publiée (intégrité vérifiée par Electron).
+// Seuls worker.ps1 et watcher.ps1 sont aussi copiés sur disque pour être lancés par PowerShell.
+const collectorDir = path.join(ROOT, 'collector');
+const scriptDir = () => app.isPackaged ? path.join(process.resourcesPath, 'collector') : collectorDir;
+const UI_FILE = path.join(ROOT, 'ui', 'index.html');
 const asset = name => path.join(__dirname, 'assets', name);
+// Version portable : l'exécutable lancé est extrait dans un dossier temporaire qui disparaît à la fermeture.
+// Le démarrage avec Windows doit viser le vrai fichier .exe.
+const EXE = process.env.PORTABLE_EXECUTABLE_FILE || process.execPath;
+const LOGIN_ITEM = { path: EXE, args: ['--hidden'] };
 
 // ------------------------------------------------------------------ taille, position et zoom de la fenêtre
 // Premier lancement : taille et zoom calculés d'après l'écran, puis hauteur ajustée au contenu.
@@ -102,7 +111,7 @@ function createWindow() {
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, spellcheck: false, zoomFactor: zoom },
   });
   if (layout?.maximized) win.maximize();
-  win.loadFile(path.join(ROOT, 'ui', 'index.html'));
+  win.loadFile(UI_FILE);
   win.webContents.on('did-finish-load', () => win.webContents.setZoomFactor(zoom));
   win.once('ready-to-show', () => { if (!START_HIDDEN) win.show(); });
   for (const ev of ['resized', 'moved', 'maximize', 'unmaximize']) win.on(ev, saveLayout);
@@ -126,9 +135,21 @@ function createWindow() {
       notify(L.t('notif.stillRunning'), L.t('notif.stillRunningBody'));
     }
   });
-  // Liens externes éventuels : navigateur par défaut, jamais dans l'application
-  win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
+  win.on('blur', () => { lastBlur = Date.now(); });
 }
+
+// Liens externes éventuels : navigateur par défaut, en https uniquement (jamais file:, ms-…: ou autre
+// protocole qui pourrait lancer un programme). Aucune page ne s'ouvre dans l'application, et la fenêtre
+// ne quitte jamais l'interface (un fichier .html glissé dessus n'est pas chargé).
+app.on('web-contents-created', (_e, contents) => {
+  contents.setWindowOpenHandler(({ url }) => {
+    try { if (new URL(url).protocol === 'https:') shell.openExternal(url); } catch { /* adresse invalide */ }
+    return { action: 'deny' };
+  });
+  contents.on('will-navigate', e => e.preventDefault());
+  contents.on('will-redirect', e => e.preventDefault());
+  contents.on('will-attach-webview', e => e.preventDefault());
+});
 
 function showWindow() {
   if (!win) return;
@@ -141,7 +162,12 @@ function showWindow() {
 function createTray() {
   tray = new Tray(nativeImage.createFromPath(asset('tray.png')));
   tray.setToolTip('PrimaPorts');
-  tray.on('click', () => (win.isVisible() && win.isFocused() ? win.hide() : showWindow()));
+  // Cliquer sur l'icône retire le focus à la fenêtre juste avant le clic : un « blur » très récent
+  // signifie qu'elle était au premier plan, et le clic doit alors la cacher.
+  tray.on('click', () => {
+    const wasFocused = win.isFocused() || Date.now() - lastBlur < 400;
+    win.isVisible() && wasFocused ? win.hide() : showWindow();
+  });
   updateTrayMenu();
 }
 
@@ -159,9 +185,9 @@ function updateTrayMenu() {
   ]));
 }
 
-const openAtLogin = () => app.getLoginItemSettings().openAtLogin;
+const openAtLogin = () => app.getLoginItemSettings(LOGIN_ITEM).openAtLogin;
 function setOpenAtLogin(on) {
-  app.setLoginItemSettings({ openAtLogin: on, args: ['--hidden'] });
+  app.setLoginItemSettings({ ...LOGIN_ITEM, openAtLogin: on });
   updateTrayMenu();
   return openAtLogin();
 }
@@ -172,7 +198,7 @@ function notify(title, body) {
 
 // ------------------------------------------------------------------ moteur
 function initCore() {
-  core = new Core({ collectorDir: collectorDir(), dataDir: app.getPath('userData') });
+  core = new Core({ collectorDir, scriptDir: scriptDir(), dataDir: app.getPath('userData') });
   applyLang();
   core.on('snapshot', payload => {
     win?.webContents.send('snapshot', payload);
@@ -200,7 +226,20 @@ function startCore() {
 }
 
 // ------------------------------------------------------------------ IPC
-ipcMain.handle('state', async () => ({
+// N'accepte que les messages de l'interface de PrimaPorts, chargée dans la fenêtre principale
+function trusted(e) {
+  try {
+    const frame = e.senderFrame;
+    return !!win && !win.isDestroyed() && e.sender === win.webContents && frame && !frame.parent &&
+      new URL(frame.url).protocol === 'file:' && path.resolve(fileURLToPath(frame.url)).toLowerCase() === path.resolve(UI_FILE).toLowerCase();
+  } catch { return false; }
+}
+const handle = (channel, fn) => ipcMain.handle(channel, (e, ...args) => {
+  if (!trusted(e)) throw new Error('untrusted-sender');
+  return fn(...args);
+});
+
+handle('state', async () => ({
   snapshot: core.snapshot || await core.refresh(),
   history: core.history,
   openAtLogin: openAtLogin(),
@@ -208,25 +247,33 @@ ipcMain.handle('state', async () => ({
   lang: L.lang,
   version: app.getVersion(),
 }));
-ipcMain.handle('set-lang', (_e, pref) => {
+handle('set-lang', pref => {
   core.setLang(pref);
   applyLang();
   updateTrayMenu();
   return { pref, lang: L.lang };
 });
-ipcMain.handle('refresh', () => core.refresh());
-ipcMain.handle('set-charger', (_e, w) => core.setChargerW(w));
-ipcMain.handle('clear-history', () => core.clearHistory());
-ipcMain.handle('set-open-at-login', (_e, on) => setOpenAtLogin(!!on));
-ipcMain.handle('set-theme', (_e, dark) => {
+handle('refresh', () => core.refresh());
+handle('set-charger', w => core.setChargerW(w));
+handle('clear-history', () => core.clearHistory());
+handle('set-open-at-login', on => setOpenAtLogin(!!on));
+handle('set-theme', dark => {
   theme = dark ? 'dark' : 'light';
   const t = THEMES[theme];
   win.setBackgroundColor(t.bg);
   win.setTitleBarOverlay({ color: t.bg, symbolColor: t.ink, height: barHeight() });
 });
-ipcMain.on('content-height', (_e, h) => fitToContent(h));
-ipcMain.handle('save-file', async (_e, { name, content, filters }) => {
-  const { canceled, filePath } = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('documents'), name), filters });
+ipcMain.on('content-height', (e, h) => {
+  if (trusted(e) && Number.isFinite(h) && h > 0 && h < 20000) fitToContent(h);
+});
+handle('save-file', async ({ name, content, filters } = {}) => {
+  if (typeof content !== 'string') throw new Error('invalid-content');
+  // Nom proposé seulement (l'utilisateur choisit le dossier) : jamais de chemin ni de caractère interdit
+  const safeName = path.basename(String(name || 'primaports.txt')).replace(/[\\/:*?"<>|\x00-\x1f]+/g, '-').slice(0, 120);
+  const safeFilters = (Array.isArray(filters) ? filters : []).slice(0, 4).map(f => ({
+    name: String(f?.name || ''), extensions: (Array.isArray(f?.extensions) ? f.extensions : []).map(x => String(x).replace(/[^a-z0-9]/gi, '')).filter(Boolean),
+  }));
+  const { canceled, filePath } = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('documents'), safeName), filters: safeFilters });
   if (canceled || !filePath) return null;
   await fs.promises.writeFile(filePath, content, 'utf8');
   return filePath;

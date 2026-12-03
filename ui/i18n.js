@@ -14,6 +14,7 @@
       'bar.refresh': 'Réanalyser (F5)', 'bar.more': "Plus d'options", 'bar.themeLight': 'Thème clair', 'bar.themeDark': 'Thème sombre',
       'menu.export': 'Exporter', 'menu.csv': 'Tableur (.csv)', 'menu.json': 'Données (.json)', 'menu.txt': 'Rapport texte (.txt)',
       'menu.copy': 'Copier le rapport', 'menu.login': 'Lancer au démarrage de Windows',
+      'menu.anonymize': 'Exports anonymes', 'menu.anonymizeHint': 'Retire le nom du PC, les numéros de série, les adresses MAC et Bluetooth, les noms des appareils Bluetooth et des volumes',
       'menu.switchLang': 'Switch to English',
       'ports.title': 'Prises du PC', 'ports.used': '{n} prise USB utilisée sur {total}', 'ports.usedMany': '{n} prises USB utilisées sur {total}',
       'ports.none': 'Aucune prise utilisée', 'ports.noneHint': 'Branchez un appareil : sa prise apparaîtra ici.',
@@ -23,6 +24,11 @@
       'dev.details': 'Détails de {name}', 'dev.empty': 'Rien de branché', 'dev.emptyHint': 'Branchez un appareil : il apparaîtra ici.',
       'dev.noResult': 'Aucun résultat', 'dev.noResultHint': 'Rien ne correspond à « {q} ».', 'dev.maxPower': 'Puissance maximale déclarée',
       'dev.battery': "Batterie de l'appareil", 'dev.error': 'Analyse impossible',
+      'err.collector-timeout': 'Windows met trop de temps à répondre ; le collecteur redémarre.',
+      'err.collector-stopped': 'Le collecteur s’est arrêté ; il redémarre.',
+      'err.collector-unavailable': 'Le collecteur démarre ou redémarre ; réessayez dans quelques secondes.',
+      'err.collector-unreadable': 'Réponse illisible du collecteur.',
+      'err.collector-tampered': 'Les fichiers de PrimaPorts ont été modifiés : analyse bloquée par sécurité. Réinstallez l’application.',
       'power.title': 'Alimentation', 'power.onAC': 'Sur secteur', 'power.charging': 'Sur secteur · en charge', 'power.onBattery': 'Sur batterie',
       'power.drawCap': 'consommés par le PC en ce moment (mesure réelle)', 'power.measuring': 'Mesure en cours…',
       'power.estCap': 'tirés du chargeur en ce moment (estimation)', 'power.of': 'sur {w} W',
@@ -43,7 +49,7 @@
       'name.charger': 'Chargeur secteur',
       'port.n': ' n°{n}', 'port.power': "Prise d'alimentation", 'port.jack': 'Jack 3,5 mm', 'port.ethernet': 'Ethernet (RJ45)',
       'port.ethernet-usb': 'Ethernet (USB)', 'port.wireless-display': 'Écran sans fil', 'port.video': 'Vidéo', 'port.ac': 'Secteur',
-      'port.upTo': 'jusqu’à {v}',
+      'port.upTo': 'jusqu’à {v}', 'port.atLeast': '{v} ou plus',
       'info.port': 'Prise', 'info.speed': 'Vitesse négociée', 'info.power': 'Puissance demandée', 'info.powerValue': '{w} W max ({ma} mA sous 5 V)',
       'info.selfPowered': 'Alimentation propre (secteur ou batterie)', 'info.battery': 'Batterie', 'info.usbId': 'Identifiant',
       'info.functions': 'Fonctions', 'info.driver': 'Pilote', 'info.state': 'État', 'info.state.ok': 'Fonctionne correctement',
@@ -72,6 +78,7 @@
       'bar.refresh': 'Rescan (F5)', 'bar.more': 'More options', 'bar.themeLight': 'Light theme', 'bar.themeDark': 'Dark theme',
       'menu.export': 'Export', 'menu.csv': 'Spreadsheet (.csv)', 'menu.json': 'Data (.json)', 'menu.txt': 'Text report (.txt)',
       'menu.copy': 'Copy report', 'menu.login': 'Start with Windows',
+      'menu.anonymize': 'Anonymous exports', 'menu.anonymizeHint': 'Removes the PC name, serial numbers, MAC and Bluetooth addresses, and Bluetooth device and volume names',
       'menu.switchLang': 'Passer en français',
       'ports.title': 'PC ports', 'ports.used': '{n} of {total} USB ports in use', 'ports.usedMany': '{n} of {total} USB ports in use',
       'ports.none': 'No port in use', 'ports.noneHint': 'Plug in a device: its port will show up here.',
@@ -81,6 +88,11 @@
       'dev.details': '{name} details', 'dev.empty': 'Nothing plugged in', 'dev.emptyHint': 'Plug in a device: it will show up here.',
       'dev.noResult': 'No results', 'dev.noResultHint': 'Nothing matches “{q}”.', 'dev.maxPower': 'Maximum declared power',
       'dev.battery': 'Device battery', 'dev.error': 'Scan failed',
+      'err.collector-timeout': 'Windows is taking too long to answer; the collector is restarting.',
+      'err.collector-stopped': 'The collector stopped; it is restarting.',
+      'err.collector-unavailable': 'The collector is starting; try again in a few seconds.',
+      'err.collector-unreadable': 'Unreadable answer from the collector.',
+      'err.collector-tampered': 'PrimaPorts files have been modified: scanning is blocked for safety. Please reinstall the app.',
       'power.title': 'Power', 'power.onAC': 'On AC power', 'power.charging': 'On AC power · charging', 'power.onBattery': 'On battery',
       'power.drawCap': 'used by the PC right now (measured)', 'power.measuring': 'Measuring…',
       'power.estCap': 'drawn from the charger right now (estimate)', 'power.of': 'of {w} W',
@@ -101,7 +113,7 @@
       'name.charger': 'AC charger',
       'port.n': ' #{n}', 'port.power': 'Power input', 'port.jack': '3.5 mm jack', 'port.ethernet': 'Ethernet (RJ45)',
       'port.ethernet-usb': 'Ethernet (USB)', 'port.wireless-display': 'Wireless display', 'port.video': 'Video', 'port.ac': 'Mains power',
-      'port.upTo': 'up to {v}',
+      'port.upTo': 'up to {v}', 'port.atLeast': '{v} or more',
       'info.port': 'Port', 'info.speed': 'Negotiated speed', 'info.power': 'Requested power', 'info.powerValue': '{w} W max ({ma} mA at 5 V)',
       'info.selfPowered': 'Self-powered (mains or battery)', 'info.battery': 'Battery', 'info.usbId': 'Identifier',
       'info.functions': 'Functions', 'info.driver': 'Driver', 'info.state': 'Status', 'info.state.ok': 'Working properly',
@@ -161,7 +173,17 @@
         default: return t('port.' + p.type);
       }
     }
-    const portStandard = p => p.usb3 ? `USB 3 · ${t('port.upTo', { v: '5 Gbit/s' })}` : `USB 2.0 · ${t('port.upTo', { v: '480 Mbit/s' })}`;
+    // Windows ne dit pas si une prise USB 3 va jusqu'à 10 ou 20 Gbit/s : seul un appareil qui y tourne en
+    // SuperSpeedPlus le révèle. On annonce donc un minimum plutôt qu'un maximum qui pourrait être faux.
+    const portStandard = p => p.usb3
+      ? `USB 3 · ${t('port.atLeast', { v: p.ssPlus ? '10 Gbit/s' : '5 Gbit/s' })}`
+      : `USB 2.0 · ${t('port.upTo', { v: '480 Mbit/s' })}`;
+    // Message lisible pour une erreur du moteur (codes « collector-… »), sinon le message brut
+    const error = e => {
+      const m = String((e && e.message) || e || '');
+      const code = (m.match(/collector-[a-z]+/) || [])[0];
+      return code ? t('err.' + code) : m;
+    };
     const connLabel = c => ({ usb: 'USB', bluetooth: 'Bluetooth', 'bluetooth-le': 'Bluetooth LE', hdmi: 'HDMI', dp: 'DisplayPort', dvi: 'DVI', vga: 'VGA' }[c] || t('port.' + c));
     const deviceName = d => d.nameKey ? t('name.' + d.nameKey) : d.name;
     const category = c => t('cat.' + c);
@@ -197,7 +219,7 @@
       return rows;
     }
 
-    return { lang, locale: S.locale, t, num, size, rate, speed, portLabel, portStandard, connLabel, deviceName, category, infoRows };
+    return { lang, locale: S.locale, t, num, size, rate, speed, portLabel, portStandard, connLabel, deviceName, category, infoRows, error };
   }
 
   return { create, resolve, languages: ['fr', 'en'] };

@@ -71,12 +71,15 @@ window: one glance tells you **which port is in use, by what, at what speed and 
 PrimaPorts runs **entirely offline**: no internet connection, no telemetry, no account.
 The activity log and settings stay on your PC, in `%APPDATA%\PrimaPorts`.
 
+Before sharing an export on a forum, tick **Anonymous exports** in the **…** menu: the PC name, serial numbers, MAC and Bluetooth addresses, Bluetooth device names (often "Firstname's iPhone") and volume names are removed.
+
 ## How it works
 
 - The device list is read directly from Windows (SetupAPI), in a single pass.
 - Physical USB ports, their type (USB‑A or USB‑C), the negotiated speed and the declared power are read directly from the USB controllers, the same way Microsoft's USBView tool does.
 - Windows reports every connection and every power change, and PrimaPorts updates the display immediately.
 - The app is built with Electron; data collection relies on PowerShell and two small C# modules.
+- The collector's code is stored inside the app archive, whose integrity Electron checks, and handed straight to PowerShell. If PrimaPorts' files have been modified, scanning is blocked.
 
 ## Good to know
 
@@ -101,6 +104,14 @@ To produce the installer and the portable version in `dist/`:
 npm run dist
 ```
 
+Tests (engine, anonymous exports, strings; plus a real scan on Windows):
+
+```bash
+npm test
+```
+
+On every push to GitHub, continuous integration (`.github/workflows/ci.yml`) runs the tests and the collector on Windows, then builds the installer and the portable version (downloadable from the *Actions* tab).
+
 | Folder / file | Purpose |
 | --- | --- |
 | `app/` | Electron app: window, tray icon, notifications, collection engine and activity log. |
@@ -108,5 +119,7 @@ npm run dist
 | `collector/collect.ps1` | Inventory of plugged-in devices; language-neutral output, translated by the UI. |
 | `collector/Devices.cs` | Native read of the Windows device list (SetupAPI). |
 | `collector/UsbTopology.cs` | Reads the USB controllers: ports, USB‑C, speed, power. |
-| `collector/worker.ps1` · `watcher.ps1` | Long-running collector and connection event listener. |
+| `collector/worker.ps1` · `watcher.ps1` | Long-running collector (it receives the code above from the app) and connection event listener. |
+| `ui/privacy.js` | Anonymous exports. |
+| `test/` | Tests (`npm test`). |
 | `build/` | Icons and the script that generates them (`python build/make-icons.py`). |

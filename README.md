@@ -72,12 +72,15 @@ prise est utilisée, par quoi, à quelle vitesse et avec quelle puissance**.
 PrimaPorts fonctionne **entièrement hors ligne** : aucune connexion Internet, aucune télémétrie, aucun compte.
 Le journal et les réglages restent sur votre PC, dans `%APPDATA%\PrimaPorts`.
 
+Avant de partager un export sur un forum, cochez **Exports anonymes** dans le menu **…** : le nom du PC, les numéros de série, les adresses MAC et Bluetooth, les noms des appareils Bluetooth (souvent « iPhone de Prénom ») et ceux des volumes sont retirés.
+
 ## Comment ça marche
 
 - La liste des périphériques est lue directement auprès de Windows (SetupAPI), en un seul passage.
 - Les prises USB physiques, leur type (USB‑A ou USB‑C), la vitesse négociée et la puissance déclarée sont lues directement auprès des contrôleurs USB, comme le fait l'outil USBView de Microsoft.
 - Windows signale chaque branchement et chaque changement d'alimentation, et PrimaPorts met l'affichage à jour aussitôt.
 - L'application est construite avec Electron ; la collecte est assurée par PowerShell et deux petits modules C#.
+- Le code du collecteur est rangé dans l'archive de l'application, dont Electron vérifie l'intégrité, et transmis directement à PowerShell. Si les fichiers de PrimaPorts ont été modifiés, l'analyse est bloquée.
 
 ## Bon à savoir
 
@@ -102,6 +105,14 @@ Pour produire l'installeur et la version portable dans `dist/` :
 npm run dist
 ```
 
+Tests (moteur, exports anonymes, textes ; sous Windows, collecte réelle en plus) :
+
+```bash
+npm test
+```
+
+À chaque envoi sur GitHub, l'intégration continue (`.github/workflows/ci.yml`) lance les tests et le collecteur sur Windows, puis construit l'installeur et la version portable (téléchargeables dans l'onglet *Actions*).
+
 | Dossier / fichier | Rôle |
 | --- | --- |
 | `app/` | Application Electron : fenêtre, icône de notification, notifications, moteur de collecte et journal. |
@@ -109,5 +120,7 @@ npm run dist
 | `collector/collect.ps1` | Inventaire des appareils branchés ; sortie neutre, traduite par l'interface. |
 | `collector/Devices.cs` | Lecture native de la liste des périphériques Windows (SetupAPI). |
 | `collector/UsbTopology.cs` | Lecture des contrôleurs USB : prises, USB‑C, vitesse, puissance. |
-| `collector/worker.ps1` · `watcher.ps1` | Collecteur gardé actif et écoute des événements de branchement. |
+| `collector/worker.ps1` · `watcher.ps1` | Collecteur gardé actif (il reçoit le code ci-dessus depuis l'application) et écoute des événements de branchement. |
+| `ui/privacy.js` | Exports anonymes. |
+| `test/` | Tests (`npm test`). |
 | `build/` | Icônes et script qui les génère (`python build/make-icons.py`). |
