@@ -4,6 +4,18 @@
 
 Même application, mêmes fonctions, mais un moteur entièrement nouveau.
 
+Mesuré sur la même machine Windows (intégration continue, workflow `bench.yml`) :
+
+| | 1.3.0 (Electron) | 2.0.0 (Rust) |
+| --- | --- | --- |
+| Fenêtre cachée : processus | 8 | **1** |
+| Fenêtre cachée : mémoire privée | 329 Mo | **2,7 Mo** |
+| Fenêtre cachée : processeur sur 30 s au repos | 172 ms | **0 ms** |
+| Fenêtre ouverte : mémoire privée | 364 Mo | **106 Mo** |
+| Une analyse (lancement compris) | 2,6 s | **44 ms** |
+| Installeur | 107 Mo | **1,8 Mo** |
+| Version portable | 97 Mo | **5,7 Mo** |
+
 - **Plus d'Electron** : l'application est construite avec Tauri 2 et utilise le moteur web WebView2 déjà présent dans Windows, au lieu d'embarquer son propre Chromium. Installeur et programme beaucoup plus petits.
 - **Plus de PowerShell ni de WMI** : toute la collecte (prises USB, vitesse, puissance, écrans et EDID, batterie, réseau filaire, disques, audio, Bluetooth) est faite en Rust en appelant directement Windows. Une analyse prend quelques dizaines de millisecondes au lieu de ~0,4 s, sans lancer aucun processus.
 - **Aucune analyse inutile** : Windows prévient PrimaPorts à chaque branchement, passage secteur / batterie, câble réseau ou prise jack. Entre deux événements, PrimaPorts dort (contrôle de sécurité toutes les 30 s fenêtre ouverte, toutes les 5 min sinon).
