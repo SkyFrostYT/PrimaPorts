@@ -13,7 +13,7 @@
   <header class="bar">
     <div class="bar-in">
       <div class="brand">
-        <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="3" width="26" height="26" rx="8" fill="var(--ink)"/><rect x="8.5" y="12" width="15" height="9" rx="2.5" fill="none" stroke="var(--bg)" stroke-width="2"/><path d="M12.5 16.5h7" stroke="var(--bg)" stroke-width="2" stroke-linecap="round"/><circle cx="23" cy="8.5" r="2.4" fill="var(--led)"/></svg>
+        <span id="brandMark" aria-hidden="true"></span>
         <strong>PrimaPorts</strong>
       </div>
       <div class="machine">
@@ -30,15 +30,21 @@
             <svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>
           </button>
           <div class="menu-pop" id="moreMenu" hidden>
+            <button type="button" data-customize data-i18n="menu.customize"></button>
+            <hr>
             <p class="menu-label" data-i18n="menu.export"></p>
             <button type="button" data-export="csv" data-i18n="menu.csv"></button>
             <button type="button" data-export="json" data-i18n="menu.json"></button>
             <button type="button" data-export="txt" data-i18n="menu.txt"></button>
             <button type="button" data-export="copy" data-i18n="menu.copy"></button>
+            <button type="button" class="check" role="menuitemcheckbox" aria-checked="false" data-anonymize data-i18n="menu.anonymize" data-i18n-title="menu.anonymizeHint"></button>
             <hr>
-            <button type="button" class="check" role="menuitemcheckbox" aria-checked="false" data-login-item data-i18n="menu.login"></button>
+            <button type="button" data-settings data-i18n="menu.settings"></button>
           </div>
         </div>
+        <button class="icon-btn" id="customizeBtn" type="button" data-customize data-i18n-title="bar.customize" data-i18n-aria="bar.customize">
+          <svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.9 1.3-1.8l-.4-1a1.6 1.6 0 0 1 1.5-2.2H17a4 4 0 0 0 4-4c0-5-4-9-9-9z"/><circle cx="7.5" cy="11.5" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="15.5" cy="8" r="1"/></svg>
+        </button>
         <button class="icon-btn" id="themeBtn" type="button"></button>
       </div>
     </div>
@@ -49,9 +55,20 @@
       <section class="card" aria-labelledby="portsTitle">
         <div class="card-head">
           <h2 id="portsTitle" data-i18n="ports.title"></h2>
-          <span class="muted" id="portsSummary"></span>
+          <div class="head-tools">
+            <span class="muted" id="portsSummary"></span>
+            <button class="link" id="mapEditBtn" type="button" hidden></button>
+            <div class="seg seg-icons" role="radiogroup" id="viewSeg">
+              <button type="button" role="radio" data-view="list" data-i18n-title="map.list" data-i18n-aria="map.list" aria-checked="true">
+                <svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg></button>
+              <button type="button" role="radio" data-view="map" data-i18n-title="map.map" data-i18n-aria="map.map" aria-checked="false">
+                <svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M2.5 10v4M21.5 10v4M10 2.5h4M10 21.5h4"/></svg></button>
+            </div>
+          </div>
         </div>
         <div class="sockets" id="sockets"><div class="skeleton"></div></div>
+        <div id="pcmap" hidden></div>
+        <ul class="advice" id="advice" hidden></ul>
       </section>
 
       <section class="card" aria-labelledby="devTitle">
@@ -83,8 +100,11 @@
     </aside>
   </main>
 
+  <dialog id="stylePanel" class="style-panel" aria-labelledby="spTitle"></dialog>
   <div id="toasts" class="toasts" aria-live="assertive"></div>
   <script src="i18n.js"></script>
+  <script src="privacy.js"></script>
+  <script src="style.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

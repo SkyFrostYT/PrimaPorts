@@ -14,15 +14,57 @@
       'bar.refresh': 'Réanalyser (F5)', 'bar.more': "Plus d'options", 'bar.themeLight': 'Thème clair', 'bar.themeDark': 'Thème sombre',
       'menu.export': 'Exporter', 'menu.csv': 'Tableur (.csv)', 'menu.json': 'Données (.json)', 'menu.txt': 'Rapport texte (.txt)',
       'menu.copy': 'Copier le rapport', 'menu.login': 'Lancer au démarrage de Windows',
+      'menu.customize': 'Personnaliser l’apparence…', 'bar.customize': 'Personnaliser l’apparence',
+      'style.title': 'Personnaliser', 'style.subtitle': 'Les changements s’appliquent tout de suite.', 'style.close': 'Fermer',
+      'style.presets': 'Styles prêts à l’emploi', 'style.customized': 'Style personnalisé',
+      'style.preset.prima': 'Prima', 'style.preset.prima.d': 'Le style d’origine',
+      'style.preset.office': 'Bureau', 'style.preset.office.d': 'Bleu sur ardoise, compact',
+      'style.preset.neon': 'Néon', 'style.preset.neon.d': 'Noir absolu et couleurs vives',
+      'style.preset.retro': 'Rétro', 'style.preset.retro.d': 'Orange, police machine, coins carrés',
+      'style.preset.candy': 'Bonbon', 'style.preset.candy.d': 'Rose, emoji, tout en rondeur',
+      'style.preset.night': 'Nuit', 'style.preset.night.d': 'Indigo sur ardoise sombre',
+      'style.mode': 'Mode', 'style.mode.auto': 'Automatique', 'style.mode.light': 'Clair', 'style.mode.dark': 'Sombre',
+      'style.accent': 'Couleur d’accent', 'style.accent.green': 'Vert', 'style.accent.blue': 'Bleu', 'style.accent.indigo': 'Indigo',
+      'style.accent.violet': 'Violet', 'style.accent.pink': 'Rose', 'style.accent.red': 'Rouge', 'style.accent.orange': 'Orange',
+      'style.accent.teal': 'Turquoise', 'style.accent.custom': 'Couleur libre',
+      'style.ambiance': 'Ambiance', 'style.ambiance.paper': 'Papier', 'style.ambiance.paper.d': 'Gris chaud, doux pour les yeux',
+      'style.ambiance.neutral': 'Neutre', 'style.ambiance.neutral.d': 'Gris purs', 'style.ambiance.slate': 'Ardoise', 'style.ambiance.slate.d': 'Gris bleuté',
+      'style.ambiance.black': 'Noir absolu', 'style.ambiance.black.d': 'Blanc pur ou noir profond (écrans OLED)',
+      'style.icons': 'Pack d’icônes', 'style.icons.outline': 'Contour', 'style.icons.outline.d': 'Traits fins, sobre',
+      'style.icons.duo': 'Duo', 'style.icons.duo.d': 'Teinté de la couleur d’accent', 'style.icons.color': 'Couleurs',
+      'style.icons.color.d': 'Une couleur par type d’appareil', 'style.icons.emoji': 'Emoji', 'style.icons.emoji.d': 'Ludique',
+      'style.logo': 'Pack de logo', 'style.logo.hint': 'Utilisé aussi pour l’icône près de l’horloge et dans la barre des tâches.',
+      'style.logo.classic': 'Classique', 'style.logo.badge': 'Pastille', 'style.logo.outline': 'Contour', 'style.logo.trident': 'Trident USB',
+      'style.shape': 'Forme et texte', 'style.corners': 'Coins', 'style.corners.square': 'Carrés', 'style.corners.soft': 'Doux',
+      'style.corners.round': 'Arrondis', 'style.corners.pill': 'Très ronds', 'style.density': 'Densité',
+      'style.density.comfortable': 'Confortable', 'style.density.compact': 'Compacte', 'style.font': 'Police',
+      'style.font.system': 'Système', 'style.font.technical': 'Technique', 'style.font.mono': 'Machine',
+      'style.reset': 'Revenir au style d’origine', 'style.done': 'Terminé',
+      'menu.anonymize': 'Exports anonymes', 'menu.anonymizeHint': 'Retire le nom du PC, les numéros de série, les adresses MAC et Bluetooth, les noms des appareils Bluetooth et des volumes',
       'menu.switchLang': 'Switch to English',
       'ports.title': 'Prises du PC', 'ports.used': '{n} prise USB utilisée sur {total}', 'ports.usedMany': '{n} prises USB utilisées sur {total}',
       'ports.none': 'Aucune prise utilisée', 'ports.noneHint': 'Branchez un appareil : sa prise apparaîtra ici.',
+      'ports.dpAlt': 'DisplayPort par USB‑C', 'ports.hub': 'Hub USB', 'ports.unknown': 'Appareil USB',
+      'bar.lastScan': 'dernière analyse à {time}',
+      'ev.scanned': 'Analyse terminée', 'ev.scannedOne': '{n} appareil connecté · {time}', 'ev.scannedMany': '{n} appareils connectés · {time}',
+      'port.dp-usb4': 'DisplayPort (USB4 / Thunderbolt)', 'port.usb-display': 'Écran USB (DisplayLink)',
+      'info.note.usbc-dp-alt': 'Branché en DisplayPort par cette prise USB‑C (mode alternatif)',
+      'info.note.usbc-dp-probable': 'Très probablement branché en DisplayPort par cette prise USB‑C (mode alternatif)',
+      'info.note.usbc-usb4': 'DisplayPort transporté par USB4 / Thunderbolt sur cette prise USB‑C',
+      'info.supply': 'Alimentation', 'info.supply.usbc-pd': 'Un écran branché sur secteur ne consomme rien sur le PC, et peut même le recharger par USB‑C. Windows ne donne pas la puissance échangée (USB Power Delivery) : si l’écran recharge le PC, elle apparaît dans le panneau Alimentation.',
+      'info.byHub': 'fournie par le hub, qui a sa propre alimentation',
+      'info.portPower': 'Puissance de la prise (max déclaré)',
       'ports.wireless': 'Sans fil', 'ports.many': '{n} appareils', 'ports.toBattery': '{w} W vers la batterie', 'ports.ac': 'Secteur',
       'ports.analog': 'Audio analogique', 'ports.wired': 'Réseau filaire', 'ports.videoOut': 'Sortie vidéo',
       'dev.title': 'Appareils connectés · {n}', 'dev.search': 'Rechercher', 'dev.searchLabel': 'Rechercher un appareil',
       'dev.details': 'Détails de {name}', 'dev.empty': 'Rien de branché', 'dev.emptyHint': 'Branchez un appareil : il apparaîtra ici.',
       'dev.noResult': 'Aucun résultat', 'dev.noResultHint': 'Rien ne correspond à « {q} ».', 'dev.maxPower': 'Puissance maximale déclarée',
       'dev.battery': "Batterie de l'appareil", 'dev.error': 'Analyse impossible',
+      'err.collector-timeout': 'Windows met trop de temps à répondre ; le collecteur redémarre.',
+      'err.collector-stopped': 'Le collecteur s’est arrêté ; il redémarre.',
+      'err.collector-unavailable': 'Le collecteur démarre ou redémarre ; réessayez dans quelques secondes.',
+      'err.collector-unreadable': 'Réponse illisible du collecteur.',
+      'err.collector-tampered': 'Les fichiers de PrimaPorts ont été modifiés : analyse bloquée par sécurité. Réinstallez l’application.',
       'power.title': 'Alimentation', 'power.onAC': 'Sur secteur', 'power.charging': 'Sur secteur · en charge', 'power.onBattery': 'Sur batterie',
       'power.drawCap': 'consommés par le PC en ce moment (mesure réelle)', 'power.measuring': 'Mesure en cours…',
       'power.estCap': 'tirés du chargeur en ce moment (estimation)', 'power.of': 'sur {w} W',
@@ -43,7 +85,7 @@
       'name.charger': 'Chargeur secteur',
       'port.n': ' n°{n}', 'port.power': "Prise d'alimentation", 'port.jack': 'Jack 3,5 mm', 'port.ethernet': 'Ethernet (RJ45)',
       'port.ethernet-usb': 'Ethernet (USB)', 'port.wireless-display': 'Écran sans fil', 'port.video': 'Vidéo', 'port.ac': 'Secteur',
-      'port.upTo': 'jusqu’à {v}',
+      'port.upTo': 'jusqu’à {v}', 'port.atLeast': '{v} ou plus',
       'info.port': 'Prise', 'info.speed': 'Vitesse négociée', 'info.power': 'Puissance demandée', 'info.powerValue': '{w} W max ({ma} mA sous 5 V)',
       'info.selfPowered': 'Alimentation propre (secteur ou batterie)', 'info.battery': 'Batterie', 'info.usbId': 'Identifiant',
       'info.functions': 'Fonctions', 'info.driver': 'Pilote', 'info.state': 'État', 'info.state.ok': 'Fonctionne correctement',
@@ -64,6 +106,42 @@
       'export.recharge': 'Recharge : {w} W', 'export.draw': 'Consommation : {w} W', 'export.usb': 'Appareils USB (max déclaré) : {w} W',
       'export.cols': ['Appareil', 'Type', 'Marque', 'Prise', 'Vitesse', 'Puissance (W)', 'Batterie (%)', 'Identifiant'],
       'export.filter.csv': 'Tableur CSV', 'export.filter.json': 'Données JSON', 'export.filter.txt': 'Texte',
+      'menu.settings': 'Paramètres…', 'bar.settings': 'Paramètres',
+      'tab.appearance': 'Apparence', 'tab.general': 'Paramètres',
+      'set.notif': 'Notifications', 'set.notify': 'Notifications Windows', 'set.notify.d': 'Quand la fenêtre est cachée ou en arrière-plan.',
+      'set.notifyPlug': 'Branchements et débranchements', 'set.notifyAdvice': 'Conseils (appareil ralenti, prise trop sollicitée)',
+      'set.muted': 'Appareils silencieux', 'set.muted.none': 'Aucun. Coupez les notifications d’un appareil depuis sa fiche.', 'set.unmute': 'Réactiver',
+      'set.advice': 'Conseils', 'set.advice.show': 'Afficher les conseils',
+      'set.advice.d': 'Prise, câble ou hub qui ralentit un appareil ; prise qui doit fournir trop de courant.',
+      'set.advice.restore': 'Réafficher les conseils masqués ({n})',
+      'set.shortcut': 'Raccourci clavier', 'set.shortcut.on': 'Ouvrir PrimaPorts depuis n’importe où',
+      'set.shortcut.d': 'Le raccourci affiche ou cache la fenêtre, même quand PrimaPorts est dans la zone de notification.',
+      'set.startup': 'Démarrage',
+      'err.shortcut-taken': 'Ce raccourci est déjà utilisé par un autre programme : choisissez-en un autre.',
+      'err.eject-unknown': 'Ce disque n’est plus branché.', 'err.invalid-name': 'Nom trop long (60 caractères au plus).',
+      'adv.title': 'Conseils', 'adv.dismiss': 'Masquer ce conseil',
+      'adv.speed': 'Peut aller plus vite',
+      'adv.speed.usb2-port': '{name} fonctionne à {rate} alors qu’il est compatible {cap} : la prise {port} est en USB 2.',
+      'adv.speed.hub': '{name} fonctionne à {rate} alors qu’il est compatible {cap} : le hub sur lequel il est branché le ralentit.',
+      'adv.speed.cable': '{name} fonctionne à {rate} alors qu’il est compatible {cap} : le câble ou l’adaptateur est sans doute en USB 2.',
+      'adv.speed.gen1': '{name} fonctionne à {rate} alors qu’il est compatible {cap} : la prise ou le câble le limitent.',
+      'adv.speed.unknown': '{name} fonctionne à {rate} alors qu’il est compatible {cap}.',
+      'adv.speed.better': 'À brancher plutôt sur la prise {port}.',
+      'adv.power': 'Prise très sollicitée',
+      'adv.power.text': 'Les appareils branchés sur {port} demandent jusqu’à {w} W, plus que les {max} W qu’elle garantit. Si l’un d’eux se déconnecte tout seul, utilisez un hub alimenté.',
+      'act.rename': 'Renommer', 'act.rename.label': 'Nom de l’appareil', 'act.rename.reset': 'Nom d’origine',
+      'act.save': 'OK', 'act.cancel': 'Annuler', 'act.mute': 'Couper les notifications', 'act.unmute': 'Réactiver les notifications',
+      'act.eject': 'Éjecter', 'act.ejecting': 'Éjection…', 'dev.muted': 'Notifications coupées', 'info.originalName': 'Nom d’origine', 'info.advice': 'Conseil',
+      'ej.ok': 'Peut être débranché', 'ej.okBody': '{name} peut être retiré en toute sécurité.', 'ej.busy': 'Éjection impossible',
+      'ej.busyApp': '{app} utilise encore ce disque. Fermez-le puis réessayez.',
+      'ej.busyAny': 'Un programme utilise encore ce disque. Fermez les fichiers ouverts puis réessayez.',
+      'ej.gone': 'Le disque est déjà débranché.', 'ej.failed': 'Windows refuse d’éjecter ce disque pour le moment.',
+      'map.list': 'Liste des prises', 'map.map': 'Schéma du PC', 'map.edit': 'Placer', 'map.done': 'Terminé',
+      'map.left': 'Gauche', 'map.back': 'Arrière', 'map.right': 'Droite', 'map.front': 'Avant', 'map.unplaced': 'À placer',
+      'map.hint': 'Glissez chaque prise sur le côté du PC où elle se trouve. Au clavier : flèches pour choisir le côté, Suppr pour la retirer.',
+      'map.empty': 'Placez les prises de votre PC pour les retrouver d’un coup d’œil.', 'map.start': 'Placer les prises',
+      'map.free': 'libre', 'map.short.power': 'Secteur', 'map.short.jack': 'Jack', 'map.short.ethernet': 'RJ45', 'map.short.video': 'Vidéo',
+      'map.where.left': 'à gauche', 'map.where.back': 'à l’arrière', 'map.where.right': 'à droite', 'map.where.front': 'à l’avant',
     },
     en: {
       locale: 'en-US',
@@ -72,15 +150,57 @@
       'bar.refresh': 'Rescan (F5)', 'bar.more': 'More options', 'bar.themeLight': 'Light theme', 'bar.themeDark': 'Dark theme',
       'menu.export': 'Export', 'menu.csv': 'Spreadsheet (.csv)', 'menu.json': 'Data (.json)', 'menu.txt': 'Text report (.txt)',
       'menu.copy': 'Copy report', 'menu.login': 'Start with Windows',
+      'menu.customize': 'Customize appearance…', 'bar.customize': 'Customize appearance',
+      'style.title': 'Customize', 'style.subtitle': 'Changes apply right away.', 'style.close': 'Close',
+      'style.presets': 'Ready-made styles', 'style.customized': 'Custom style',
+      'style.preset.prima': 'Prima', 'style.preset.prima.d': 'The original look',
+      'style.preset.office': 'Office', 'style.preset.office.d': 'Blue on slate, compact',
+      'style.preset.neon': 'Neon', 'style.preset.neon.d': 'Pure black and bright colors',
+      'style.preset.retro': 'Retro', 'style.preset.retro.d': 'Orange, typewriter font, square corners',
+      'style.preset.candy': 'Candy', 'style.preset.candy.d': 'Pink, emoji, all rounded',
+      'style.preset.night': 'Night', 'style.preset.night.d': 'Indigo on dark slate',
+      'style.mode': 'Mode', 'style.mode.auto': 'Automatic', 'style.mode.light': 'Light', 'style.mode.dark': 'Dark',
+      'style.accent': 'Accent color', 'style.accent.green': 'Green', 'style.accent.blue': 'Blue', 'style.accent.indigo': 'Indigo',
+      'style.accent.violet': 'Violet', 'style.accent.pink': 'Pink', 'style.accent.red': 'Red', 'style.accent.orange': 'Orange',
+      'style.accent.teal': 'Teal', 'style.accent.custom': 'Any color',
+      'style.ambiance': 'Ambiance', 'style.ambiance.paper': 'Paper', 'style.ambiance.paper.d': 'Warm grey, easy on the eyes',
+      'style.ambiance.neutral': 'Neutral', 'style.ambiance.neutral.d': 'Pure greys', 'style.ambiance.slate': 'Slate', 'style.ambiance.slate.d': 'Bluish grey',
+      'style.ambiance.black': 'Pure black', 'style.ambiance.black.d': 'Pure white or deep black (OLED screens)',
+      'style.icons': 'Icon pack', 'style.icons.outline': 'Outline', 'style.icons.outline.d': 'Thin lines, understated',
+      'style.icons.duo': 'Duo', 'style.icons.duo.d': 'Tinted with the accent color', 'style.icons.color': 'Colors',
+      'style.icons.color.d': 'One color per device type', 'style.icons.emoji': 'Emoji', 'style.icons.emoji.d': 'Playful',
+      'style.logo': 'Logo pack', 'style.logo.hint': 'Also used for the tray icon and the taskbar.',
+      'style.logo.classic': 'Classic', 'style.logo.badge': 'Badge', 'style.logo.outline': 'Outline', 'style.logo.trident': 'USB trident',
+      'style.shape': 'Shape and text', 'style.corners': 'Corners', 'style.corners.square': 'Square', 'style.corners.soft': 'Soft',
+      'style.corners.round': 'Rounded', 'style.corners.pill': 'Extra round', 'style.density': 'Density',
+      'style.density.comfortable': 'Comfortable', 'style.density.compact': 'Compact', 'style.font': 'Font',
+      'style.font.system': 'System', 'style.font.technical': 'Technical', 'style.font.mono': 'Typewriter',
+      'style.reset': 'Back to the original style', 'style.done': 'Done',
+      'menu.anonymize': 'Anonymous exports', 'menu.anonymizeHint': 'Removes the PC name, serial numbers, MAC and Bluetooth addresses, and Bluetooth device and volume names',
       'menu.switchLang': 'Passer en français',
       'ports.title': 'PC ports', 'ports.used': '{n} of {total} USB ports in use', 'ports.usedMany': '{n} of {total} USB ports in use',
       'ports.none': 'No port in use', 'ports.noneHint': 'Plug in a device: its port will show up here.',
+      'ports.dpAlt': 'DisplayPort over USB‑C', 'ports.hub': 'USB hub', 'ports.unknown': 'USB device',
+      'bar.lastScan': 'last scan at {time}',
+      'ev.scanned': 'Scan complete', 'ev.scannedOne': '{n} connected device · {time}', 'ev.scannedMany': '{n} connected devices · {time}',
+      'port.dp-usb4': 'DisplayPort (USB4 / Thunderbolt)', 'port.usb-display': 'USB display (DisplayLink)',
+      'info.note.usbc-dp-alt': 'Connected as DisplayPort through this USB‑C port (alternate mode)',
+      'info.note.usbc-dp-probable': 'Most likely connected as DisplayPort through this USB‑C port (alternate mode)',
+      'info.note.usbc-usb4': 'DisplayPort carried over USB4 / Thunderbolt on this USB‑C port',
+      'info.supply': 'Power', 'info.supply.usbc-pd': 'A mains-powered display draws nothing from the PC, and may even charge it over USB‑C. Windows does not report the power exchanged (USB Power Delivery): if the display charges the PC, it shows up in the Power panel.',
+      'info.byHub': 'supplied by the hub, which has its own power',
+      'info.portPower': 'Port power (declared max)',
       'ports.wireless': 'Wireless', 'ports.many': '{n} devices', 'ports.toBattery': '{w} W to the battery', 'ports.ac': 'Mains power',
       'ports.analog': 'Analog audio', 'ports.wired': 'Wired network', 'ports.videoOut': 'Video output',
       'dev.title': 'Connected devices · {n}', 'dev.search': 'Search', 'dev.searchLabel': 'Search for a device',
       'dev.details': '{name} details', 'dev.empty': 'Nothing plugged in', 'dev.emptyHint': 'Plug in a device: it will show up here.',
       'dev.noResult': 'No results', 'dev.noResultHint': 'Nothing matches “{q}”.', 'dev.maxPower': 'Maximum declared power',
       'dev.battery': 'Device battery', 'dev.error': 'Scan failed',
+      'err.collector-timeout': 'Windows is taking too long to answer; the collector is restarting.',
+      'err.collector-stopped': 'The collector stopped; it is restarting.',
+      'err.collector-unavailable': 'The collector is starting; try again in a few seconds.',
+      'err.collector-unreadable': 'Unreadable answer from the collector.',
+      'err.collector-tampered': 'PrimaPorts files have been modified: scanning is blocked for safety. Please reinstall the app.',
       'power.title': 'Power', 'power.onAC': 'On AC power', 'power.charging': 'On AC power · charging', 'power.onBattery': 'On battery',
       'power.drawCap': 'used by the PC right now (measured)', 'power.measuring': 'Measuring…',
       'power.estCap': 'drawn from the charger right now (estimate)', 'power.of': 'of {w} W',
@@ -101,7 +221,7 @@
       'name.charger': 'AC charger',
       'port.n': ' #{n}', 'port.power': 'Power input', 'port.jack': '3.5 mm jack', 'port.ethernet': 'Ethernet (RJ45)',
       'port.ethernet-usb': 'Ethernet (USB)', 'port.wireless-display': 'Wireless display', 'port.video': 'Video', 'port.ac': 'Mains power',
-      'port.upTo': 'up to {v}',
+      'port.upTo': 'up to {v}', 'port.atLeast': '{v} or more',
       'info.port': 'Port', 'info.speed': 'Negotiated speed', 'info.power': 'Requested power', 'info.powerValue': '{w} W max ({ma} mA at 5 V)',
       'info.selfPowered': 'Self-powered (mains or battery)', 'info.battery': 'Battery', 'info.usbId': 'Identifier',
       'info.functions': 'Functions', 'info.driver': 'Driver', 'info.state': 'Status', 'info.state.ok': 'Working properly',
@@ -122,6 +242,42 @@
       'export.recharge': 'Charging: {w} W', 'export.draw': 'Consumption: {w} W', 'export.usb': 'USB devices (declared max): {w} W',
       'export.cols': ['Device', 'Type', 'Brand', 'Port', 'Speed', 'Power (W)', 'Battery (%)', 'Identifier'],
       'export.filter.csv': 'CSV spreadsheet', 'export.filter.json': 'JSON data', 'export.filter.txt': 'Text',
+      'menu.settings': 'Settings…', 'bar.settings': 'Settings',
+      'tab.appearance': 'Appearance', 'tab.general': 'Settings',
+      'set.notif': 'Notifications', 'set.notify': 'Windows notifications', 'set.notify.d': 'When the window is hidden or in the background.',
+      'set.notifyPlug': 'Plugging and unplugging', 'set.notifyAdvice': 'Tips (slowed-down device, overloaded port)',
+      'set.muted': 'Silenced devices', 'set.muted.none': 'None. Silence a device from its details.', 'set.unmute': 'Unsilence',
+      'set.advice': 'Tips', 'set.advice.show': 'Show tips',
+      'set.advice.d': 'A port, cable or hub slowing a device down; a port asked for too much power.',
+      'set.advice.restore': 'Show hidden tips again ({n})',
+      'set.shortcut': 'Keyboard shortcut', 'set.shortcut.on': 'Open PrimaPorts from anywhere',
+      'set.shortcut.d': 'The shortcut shows or hides the window, even when PrimaPorts sits in the notification area.',
+      'set.startup': 'Startup',
+      'err.shortcut-taken': 'This shortcut is already used by another program: pick another one.',
+      'err.eject-unknown': 'This drive is no longer plugged in.', 'err.invalid-name': 'Name too long (60 characters max).',
+      'adv.title': 'Tips', 'adv.dismiss': 'Hide this tip',
+      'adv.speed': 'Could be faster',
+      'adv.speed.usb2-port': '{name} runs at {rate} although it supports {cap}: port {port} is USB 2.',
+      'adv.speed.hub': '{name} runs at {rate} although it supports {cap}: the hub it is plugged into slows it down.',
+      'adv.speed.cable': '{name} runs at {rate} although it supports {cap}: the cable or adapter is probably USB 2.',
+      'adv.speed.gen1': '{name} runs at {rate} although it supports {cap}: the port or the cable limits it.',
+      'adv.speed.unknown': '{name} runs at {rate} although it supports {cap}.',
+      'adv.speed.better': 'Better plug it into port {port}.',
+      'adv.power': 'Port under strain',
+      'adv.power.text': 'The devices on {port} ask for up to {w} W, more than the {max} W it guarantees. If one of them disconnects by itself, use a powered hub.',
+      'act.rename': 'Rename', 'act.rename.label': 'Device name', 'act.rename.reset': 'Original name',
+      'act.save': 'OK', 'act.cancel': 'Cancel', 'act.mute': 'Silence notifications', 'act.unmute': 'Unsilence notifications',
+      'act.eject': 'Eject', 'act.ejecting': 'Ejecting…', 'dev.muted': 'Notifications silenced', 'info.originalName': 'Original name', 'info.advice': 'Tip',
+      'ej.ok': 'Safe to unplug', 'ej.okBody': '{name} can be safely removed.', 'ej.busy': 'Cannot eject',
+      'ej.busyApp': '{app} is still using this drive. Close it and try again.',
+      'ej.busyAny': 'A program is still using this drive. Close any open files and try again.',
+      'ej.gone': 'The drive is already unplugged.', 'ej.failed': 'Windows refuses to eject this drive for now.',
+      'map.list': 'Port list', 'map.map': 'PC map', 'map.edit': 'Arrange', 'map.done': 'Done',
+      'map.left': 'Left', 'map.back': 'Back', 'map.right': 'Right', 'map.front': 'Front', 'map.unplaced': 'To place',
+      'map.hint': 'Drag each port to the side of the PC where it is. With the keyboard: arrows pick the side, Delete removes it.',
+      'map.empty': 'Place your PC ports to find them at a glance.', 'map.start': 'Place the ports',
+      'map.free': 'free', 'map.short.power': 'Power', 'map.short.jack': 'Jack', 'map.short.ethernet': 'RJ45', 'map.short.video': 'Video',
+      'map.where.left': 'on the left', 'map.where.back': 'at the back', 'map.where.right': 'on the right', 'map.where.front': 'at the front',
     },
   };
 
@@ -161,19 +317,49 @@
         default: return t('port.' + p.type);
       }
     }
-    const portStandard = p => p.usb3 ? `USB 3 · ${t('port.upTo', { v: '5 Gbit/s' })}` : `USB 2.0 · ${t('port.upTo', { v: '480 Mbit/s' })}`;
+    // Windows ne dit pas si une prise USB 3 va jusqu'à 10 ou 20 Gbit/s : seul un appareil qui y tourne en
+    // SuperSpeedPlus le révèle. On annonce donc un minimum plutôt qu'un maximum qui pourrait être faux.
+    const portStandard = p => p.usb3
+      ? `USB 3 · ${t('port.atLeast', { v: p.ssPlus ? '10 Gbit/s' : '5 Gbit/s' })}`
+      : `USB 2.0 · ${t('port.upTo', { v: '480 Mbit/s' })}`;
+    // Message lisible pour une erreur du moteur (codes « collector-… »), sinon le message brut
+    const error = e => {
+      const m = String((e && e.message) || e || '');
+      const code = (m.match(/(collector|eject|shortcut|invalid)-[a-z]+/) || [])[0];
+      return code ? t('err.' + code) : m;
+    };
     const connLabel = c => ({ usb: 'USB', bluetooth: 'Bluetooth', 'bluetooth-le': 'Bluetooth LE', hdmi: 'HDMI', dp: 'DisplayPort', dvi: 'DVI', vga: 'VGA' }[c] || t('port.' + c));
-    const deviceName = d => d.nameKey ? t('name.' + d.nameKey) : d.name;
+    // Surnom choisi par l'utilisateur, sinon nom traduit (chargeur…) ou nom donné par Windows
+    const deviceName = d => d.alias || (d.nameKey ? t('name.' + d.nameKey) : d.name);
+    const originalName = d => d.nameKey ? t('name.' + d.nameKey) : d.name;
+
+    /**
+     * Conseil lisible : { title, text }.
+     * @param {object} a conseil calculé par app/ports.js
+     * @param {object} snap instantané (noms des appareils et des prises)
+     * @param {(portId: string) => string} [where] emplacement d'une prise sur le PC (« côté droit »), si connu
+     */
+    function advice(a, snap, where) {
+      const port = id => snap.ports.find(p => p.id === id);
+      const place = p => p ? portLabel(p) + (where && where(p.id) ? ` (${where(p.id)})` : '') : '';
+      if (a.kind === 'power') return { title: t('adv.power'), text: t('adv.power.text', { port: place(port(a.portRef)), w: num(a.watts), max: num(a.budgetW) }) };
+      const d = snap.devices.find(x => x.id === a.deviceId);
+      let text = t('adv.speed.' + a.cause, { name: d ? deviceName(d) : '', rate: rate(a.mbps), cap: rate(a.capableMbps), port: place(port(a.portRef)) });
+      if (a.better && port(a.better)) text += ' ' + t('adv.speed.better', { port: place(port(a.better)) });
+      return { title: t('adv.speed'), text };
+    }
     const category = c => t('cat.' + c);
 
     // Lignes de détail d'un appareil : [libellé, valeur, police à chasse fixe ?]
     function infoRows(d, ports) {
       const rows = [];
+      if (d.alias) rows.push([t('info.originalName'), originalName(d)]);
       const port = ports && d.portRef ? ports.find(p => p.id === d.portRef) : null;
-      if (port) rows.push([t('info.port'), `${portLabel(port)} (${portStandard(port)})`]);
+      if (port) rows.push([t('info.port'), `${portLabel(port)} (${port.display === d.id ? t('ports.dpAlt') : portStandard(port)})`]);
+      if (port && port.watts && port.deviceId === d.id && port.display !== d.id) rows.push([t('info.portPower'), `${num(port.watts)} W`]);
       if (d.speedMbps) rows.push([d.category === 'network' ? t('info.rate') : t('info.speed'), d.portType && d.portType.startsWith('usb') ? speed(d.speedMbps) : rate(d.speedMbps)]);
       if (d.selfPowered) rows.push([t('info.power'), t('info.selfPowered')]);
-      else if (d.watts != null && d.milliamps != null) rows.push([t('info.power'), t('info.powerValue', { w: num(d.watts), ma: d.milliamps })]);
+      else if (d.watts != null && d.milliamps != null) rows.push([t('info.power'), t('info.powerValue', { w: num(d.watts), ma: d.milliamps }) + (d.poweredByHub ? ' · ' + t('info.byHub') : '')]);
       if (d.battery != null) rows.push([t('info.battery'), `${d.battery} %`]);
       const audio = [];
       for (const [k, v] of d.info || []) {
@@ -187,6 +373,7 @@
           case 'made': rows.push([t('info.made'), v.week && v.week < 54 ? t('info.madeValue', v) : String(v.year)]); break;
           case 'note': rows.push([t('info.note'), t('info.note.' + v)]); break;
           case 'role': rows.push([t('info.role'), t('info.role.' + v)]); break;
+          case 'supply': rows.push([t('info.supply'), t('info.supply.' + v)]); break;
           case 'charge': rows.push([t('info.charge'), v === 'full' ? t('info.charge.full') : `${num(v)} W`]); break;
           case 'audio': audio.push(v); break;
           default: rows.push([t('info.' + k), String(v), k === 'mac' || k === 'btAddress']);
@@ -197,8 +384,8 @@
       return rows;
     }
 
-    return { lang, locale: S.locale, t, num, size, rate, speed, portLabel, portStandard, connLabel, deviceName, category, infoRows };
+    return { lang, locale: S.locale, t, num, size, rate, speed, portLabel, portStandard, connLabel, deviceName, originalName, category, infoRows, advice, error };
   }
 
-  return { create, resolve, languages: ['fr', 'en'] };
+  return { create, resolve, languages: ['fr', 'en'], keys: lang => Object.keys(STRINGS[lang] || {}) };
 });

@@ -32,17 +32,26 @@ prise est utilisée, par quoi, à quelle vitesse et avec quelle puissance**.
 
 - **Prises du PC** : chaque prise occupée (USB‑A, USB‑C, HDMI, DisplayPort, jack, Ethernet, Bluetooth, alimentation) avec l'appareil qui y est branché.
 - **Appareils connectés** : souris, claviers, clés USB et disques, écrans, casques, téléphones… avec la prise exacte, la vitesse négociée (12 Mbit/s, 480 Mbit/s, 5 Gbit/s…) et la puissance que chaque appareil USB demande.
+- **Conseils** : PrimaPorts signale un appareil qui tourne moins vite qu'il ne le pourrait (SSD sur une prise USB 2, hub ou câble trop lent) en proposant une prise libre plus rapide, et une prise qui doit fournir plus de courant qu'elle n'en garantit (hub non alimenté chargé de disques).
+- **Schéma du PC** : placez une fois chaque prise sur le côté du PC où elle se trouve (glisser-déposer ou clavier) ; les prises libres et occupées se repèrent d'un coup d'œil, et les conseils disent « à droite », « à l'arrière »…
+- **Vos appareils** : renommez-les (« Disque photos »), coupez les notifications d'un appareil bavard, éjectez un disque USB en toute sécurité depuis sa fiche (PrimaPorts dit quel programme bloque, le cas échéant).
 - **Bluetooth** : seuls les appareils réellement connectés apparaissent, avec leur niveau de batterie quand ils le communiquent.
 - **Alimentation** : puissance tirée du chargeur, recharge de la batterie, consommation du PC mesurée sur batterie, capacité et tension de la batterie.
 - **Temps réel** : un appareil apparaît dès qu'on le branche et disparaît dès qu'on le retire. Le journal d'activité garde la trace de chaque branchement.
 - **Discret** : fermer la fenêtre la range près de l'horloge. PrimaPorts continue de veiller et envoie une notification Windows à chaque branchement.
+- **À votre style** : six styles prêts à l'emploi (Prima, Bureau, Néon, Rétro, Bonbon, Nuit) ou un réglage fin : mode clair, sombre ou automatique, 8 couleurs d'accent ou une couleur libre, 4 ambiances, 4 packs d'icônes (Contour, Duo, Couleurs, Emoji), 4 logos (aussi pour l'icône près de l'horloge), coins, densité et police.
 - **Bilingue** : interface en français et en anglais, selon la langue de Windows ou au choix.
 - **Léger** : une analyse complète prend environ 0,4 seconde ; la fenêtre ne se redessine pas quand elle est cachée.
-- **Pratique** : lancement au démarrage de Windows, export en CSV, JSON ou texte, recherche rapide (`Ctrl K`), thème clair ou sombre, interface qui s'adapte à la taille de l'écran.
+- **Pratique** : raccourci global pour ouvrir PrimaPorts de n'importe où (désactivé par défaut), lancement au démarrage de Windows, export en CSV, JSON ou texte, recherche rapide (`Ctrl K`), thème clair ou sombre, interface qui s'adapte à la taille de l'écran.
 
 <div align="center">
   <img src="docs/screenshot-details.png" alt="Détail d'un appareil : prise utilisée, vitesse négociée et puissance demandée" width="88%">
   <br><sub>Le détail d'un appareil : prise, vitesse, puissance, identifiants.</sub>
+</div>
+
+<div align="center">
+  <img src="docs/screenshot-customize.png" alt="Panneau Personnaliser : styles prêts à l'emploi, mode, couleur d'accent, ambiance" width="60%">
+  <br><sub>Le panneau « Personnaliser » : styles prêts à l'emploi, couleurs, packs d'icônes et de logo.</sub>
 </div>
 
 ## Installation
@@ -63,7 +72,11 @@ prise est utilisée, par quoi, à quelle vitesse et avec quelle puissance**.
 | Indiquer la puissance du chargeur | Panneau Alimentation → *Indiquer sa puissance* |
 | Mesurer la consommation du PC | Débrancher le chargeur une dizaine de secondes |
 | Passer du français à l'anglais | Bouton **FR / EN** en haut à droite |
-| Exporter, lancer au démarrage | Menu **…** en haut à droite |
+| Changer de style, de couleurs, d'icônes ou de logo | Bouton palette en haut à droite, ou menu **…** → *Personnaliser l'apparence* |
+| Renommer, couper les notifications, éjecter | Fiche de l'appareil (cliquer sur sa ligne) |
+| Placer les prises sur le schéma du PC | « Prises du PC » → bouton schéma → *Placer* |
+| Notifications, conseils, raccourci, démarrage | Menu **…** → *Paramètres* (ou `Ctrl ,`) |
+| Exporter | Menu **…** en haut à droite |
 | Réanalyser · Rechercher · Zoom | `F5` · `Ctrl K` · `Ctrl +` / `Ctrl -` / `Ctrl 0` |
 | Quitter vraiment | Clic droit sur l'icône près de l'horloge → *Quitter* |
 
@@ -72,12 +85,15 @@ prise est utilisée, par quoi, à quelle vitesse et avec quelle puissance**.
 PrimaPorts fonctionne **entièrement hors ligne** : aucune connexion Internet, aucune télémétrie, aucun compte.
 Le journal et les réglages restent sur votre PC, dans `%APPDATA%\PrimaPorts`.
 
+Avant de partager un export sur un forum, cochez **Exports anonymes** dans le menu **…** : le nom du PC, les numéros de série, les adresses MAC et Bluetooth, les noms des appareils Bluetooth (souvent « iPhone de Prénom »), ceux des volumes et les noms que vous avez donnés à vos appareils sont retirés.
+
 ## Comment ça marche
 
 - La liste des périphériques est lue directement auprès de Windows (SetupAPI), en un seul passage.
 - Les prises USB physiques, leur type (USB‑A ou USB‑C), la vitesse négociée et la puissance déclarée sont lues directement auprès des contrôleurs USB, comme le fait l'outil USBView de Microsoft.
 - Windows signale chaque branchement et chaque changement d'alimentation, et PrimaPorts met l'affichage à jour aussitôt.
 - L'application est construite avec Electron ; la collecte est assurée par PowerShell et deux petits modules C#.
+- Le code du collecteur est rangé dans l'archive de l'application, dont Electron vérifie l'intégrité, et transmis directement à PowerShell. Si les fichiers de PrimaPorts ont été modifiés, l'analyse est bloquée.
 
 ## Bon à savoir
 
@@ -86,6 +102,9 @@ Le journal et les réglages restent sur votre PC, dans `%APPDATA%\PrimaPorts`.
 - Sur secteur, Windows ne mesure que la recharge de la batterie. La consommation du PC est donc **estimée** à partir des mesures faites sur batterie.
 - Seules les prises USB sont connues à l'avance. Une prise HDMI, jack ou Ethernet n'apparaît que lorsqu'elle sert.
 - Avec un adaptateur USB‑C vers HDMI, Windows indique souvent « DisplayPort ».
+- Un écran branché en USB‑C est rattaché à sa prise quand Windows en donne un indice (hub USB de l'écran, appareil « Billboard »). Sans aucun indice, il reste affiché en « DisplayPort ». Windows ne communique pas la puissance échangée en USB Power Delivery.
+- Les conseils de vitesse reposent sur ce que Windows sait de l'appareil (il le lit dans ses descripteurs USB). Les conseils de puissance comparent le maximum déclaré à ce qu'une prise garantit (2,5 W en USB 2, 4,5 W en USB 3, 7,5 W en USB‑C) : beaucoup de prises fournissent davantage, d'où la formulation prudente.
+- En cas de doute, l'export JSON (menu **…**) contient une section `diagnostic` avec les données brutes des prises et des écrans.
 
 ## Compiler depuis les sources
 
@@ -102,12 +121,25 @@ Pour produire l'installeur et la version portable dans `dist/` :
 npm run dist
 ```
 
+Tests (moteur, exports anonymes, textes ; sous Windows, collecte réelle en plus) :
+
+```bash
+npm test
+```
+
+À chaque envoi sur GitHub, l'intégration continue (`.github/workflows/ci.yml`) lance les tests et le collecteur sur Windows, puis construit l'installeur et la version portable (téléchargeables dans l'onglet *Actions*).
+
+**Publier une version** : mettre à jour `version` dans `package.json`, puis sur GitHub *Releases* → *Draft a new release*, créer un tag qui contient ce numéro (ex. `v1.3.0`) et publier. Le workflow `.github/workflows/release.yml` construit l'application depuis ce tag et ajoute à la release l'installeur, la version portable et leurs empreintes SHA‑256. Pour une release déjà publiée : *Actions* → *Release* → *Run workflow*.
+
 | Dossier / fichier | Rôle |
 | --- | --- |
-| `app/` | Application Electron : fenêtre, icône de notification, notifications, moteur de collecte et journal. |
+| `app/` | Application Electron : fenêtre, icône de notification, notifications, raccourci, moteur de collecte, journal et réglages ; `app/ports.js` relie les écrans USB‑C à leur prise et calcule puissance par prise et conseils. |
 | `ui/` | Interface (HTML, CSS, JavaScript) ; `ui/i18n.js` contient les textes français et anglais. |
 | `collector/collect.ps1` | Inventaire des appareils branchés ; sortie neutre, traduite par l'interface. |
-| `collector/Devices.cs` | Lecture native de la liste des périphériques Windows (SetupAPI). |
+| `collector/Devices.cs` | Lecture native de la liste des périphériques Windows (SetupAPI) et éjection des disques USB. |
 | `collector/UsbTopology.cs` | Lecture des contrôleurs USB : prises, USB‑C, vitesse, puissance. |
-| `collector/worker.ps1` · `watcher.ps1` | Collecteur gardé actif et écoute des événements de branchement. |
+| `collector/worker.ps1` · `watcher.ps1` | Collecteur gardé actif (il reçoit le code ci-dessus depuis l'application) et écoute des événements de branchement. |
+| `ui/privacy.js` | Exports anonymes. |
+| `ui/style.js` | Personnalisation : styles prêts à l'emploi, couleurs, ambiances, packs d'icônes et de logos. |
+| `test/` | Tests (`npm test`). |
 | `build/` | Icônes et script qui les génère (`python build/make-icons.py`). |

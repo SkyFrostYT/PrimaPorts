@@ -16,7 +16,7 @@ function Add-Device {
     $d = [ordered]@{
         id = "$Id"; category = $Category; name = "$Name".Trim(); nameKey = $null; connection = $Connection
         status = $Status; vendor = $Vendor; tags = $Tags
-        portType = $null; portRef = $null; speedMbps = $null; watts = $null; milliamps = $null; selfPowered = $false
+        portType = $null; portRef = $null; speedMbps = $null; capableMbps = $null; eject = $null; watts = $null; milliamps = $null; selfPowered = $false; poweredByHub = $false
         battery = $null; usage = $null
         info = New-Object System.Collections.Generic.List[object]
     }
@@ -57,6 +57,7 @@ $laneIndex = @{}; foreach ($l in $lanes) { $laneIndex["$($l.HubInstanceId.ToUppe
 # Une prise physique = une voie USB 2 + ses voies USB 3 « compagnes » (deux pour l'USB-C réversible).
 $connectors = New-Object System.Collections.Generic.List[object]
 $laneToConnector = @{}
+$connLanes = @{}   # voies USB de chaque prise physique
 foreach ($hub in $lanes | Where-Object { $_.HubIsRoot -and $_.UserConnectable } | Group-Object HubInstanceId) {
     $groups = [ordered]@{}
     foreach ($l in $hub.Group | Where-Object { -not $_.PortSupportsUsb3 } | Sort-Object Port) { $groups["$($l.Port)"] = @($l) }
@@ -69,9 +70,13 @@ foreach ($hub in $lanes | Where-Object { $_.HubIsRoot -and $_.UserConnectable } 
             id = "$($hub.Name)|$(($g | ForEach-Object Port) -join '+')"
             type = $(if (@($g | Where-Object TypeC).Count) { 'usb-c' } else { 'usb-a' })
             usb3 = @($g | Where-Object PortSupportsUsb3).Count -gt 0
+            # 10 Gbit/s ou plus constaté : un appareil branché y fonctionne en SuperSpeedPlus
+            ssPlus = @($g | Where-Object { $_.Connected -and $_.SuperSpeedPlus }).Count -gt 0
             n = $null; deviceId = $null
+            link = $null   # ce qui est branché directement sur la prise (rempli plus bas)
         }
         $connectors.Add($c)
+        $connLanes[$c.id] = $g
         foreach ($l in $g) { $laneToConnector["$($l.HubInstanceId.ToUpper())|$($l.Port)"] = $c }
     }
 }
@@ -82,13 +87,15 @@ foreach ($grp in $connectors | Group-Object { "$($_.type)|$($_.usb3)" }) {
 
 # Remonte de l'appareil jusqu'à la prise du PC, en traversant d'éventuels hubs externes.
 function Find-UsbAttachment([string]$InstanceId) {
-    $node = $byId[$InstanceId.ToUpper()]; $own = $null; $hubs = @()
+    $node = $byId[$InstanceId.ToUpper()]; $own = $null; $ownNode = $null; $hubs = @(); $selfHub = $false
     for ($i = 0; $i -lt 8 -and $node -and $node.Parent; $i++) {
         $parent = $node.Parent.ToUpper()
         $lane = $laneIndex["$parent|$($node.Address)"]
         if ($lane) {
-            if (-not $own) { $own = $lane }
-            if ($lane.HubIsRoot) { return @{ lane = $own; root = $lane; connector = $laneToConnector["$parent|$($lane.Port)"]; hubs = $hubs } }
+            # Voies suivantes : celles des hubs traversés. Un hub alimenté séparément (écran, station…) fournit le courant.
+            if (-not $own) { $own = $lane; $ownNode = $node.InstanceId } elseif ($lane.SelfPowered) { $selfHub = $true }
+            # node : l'appareil USB lui-même (celui que Windows éjecte)
+            if ($lane.HubIsRoot) { return @{ lane = $own; node = $ownNode; root = $lane; connector = $laneToConnector["$parent|$($lane.Port)"]; hubs = $hubs; selfHub = $selfHub } }
             $hubs += $byId[$parent].Name
         }
         $node = $byId[$parent]
@@ -105,8 +112,11 @@ function Set-UsbInfo($Device, $Att) {
         if (-not $c.deviceId) { $c.deviceId = $Device.id }
     }
     if ($Att.hubs.Count) { $Device.info.Add(@('via', (($Att.hubs | Where-Object { $_ }) -join ' → '))) }
+    if ($Att.selfHub) { $Device.poweredByHub = $true }
     if ($l.Connected) {
         $Device.speedMbps = switch ([int]$l.Speed) { 0 { 1.5 } 1 { 12 } 2 { 480 } 3 { if ($l.SuperSpeedPlus) { 10000 } else { 5000 } } }
+        # Vitesse dont l'appareil est capable, quand Windows la connaît (sert à repérer une prise, un câble ou un hub trop lent)
+        $Device.capableMbps = if ($l.SuperSpeedPlusCapable) { 10000 } elseif ($l.SuperSpeedCapable) { 5000 } else { $null }
         if ($l.MaxPowerMa -ge 0) {
             $Device.milliamps = $l.MaxPowerMa
             $Device.selfPowered = $l.SelfPowered -and $l.MaxPowerMa -eq 0
@@ -180,18 +190,24 @@ foreach ($disk in Get-CimInstance Win32_DiskDrive -Property DeviceID, PNPDeviceI
     }
     if ($tot) { $d.usage = [math]::Round(100 * (1 - $free / $tot)) }
     Set-UsbInfo $d $att
+    if ($att.node -match '^USB\\') { $d.eject = $att.node }   # appareil USB à éjecter (pas le disque lui-même)
 }
 
 # ---------------------------------------------------------------- Écrans externes
-$TECH = @{ 0 = 'vga'; 4 = 'dvi'; 5 = 'hdmi'; 10 = 'dp'; 15 = 'wireless-display' }
+# Types de liaison Windows (D3DKMDT_VIDEO_OUTPUT_TECHNOLOGY) : 16 = écran USB (DisplayLink…), 18 = DisplayPort dans USB4 / Thunderbolt
+$TECH = @{ 0 = 'vga'; 4 = 'dvi'; 5 = 'hdmi'; 10 = 'dp'; 15 = 'wireless-display'; 16 = 'usb-display'; 18 = 'dp-usb4' }
+$rawDisplays = New-Object System.Collections.Generic.List[object]
 $ids = @{}; foreach ($m in Get-CimInstance -Namespace root\wmi WmiMonitorID) { $ids[$m.InstanceName] = $m }
 $sizes = @{}; foreach ($m in Get-CimInstance -Namespace root\wmi WmiMonitorBasicDisplayParams) { $sizes[$m.InstanceName] = $m }
 function Decode($arr) { (($arr | Where-Object { $_ -gt 0 } | ForEach-Object { [char]$_ }) -join '').Trim() }
 $hasUsbC = @($connectors | Where-Object { $_.type -eq 'usb-c' }).Count -gt 0
 foreach ($c in Get-CimInstance -Namespace root\wmi WmiMonitorConnectionParams) {
     $t = [int64]$c.VideoOutputTechnology
-    if ($t -eq 2147483648 -or $t -in 6, 11, 13, 16) { continue }   # écran intégré ou indirect
-    $conn = if ($TECH.ContainsKey([int]$t)) { $TECH[[int]$t] } else { 'video' }
+    $rawDisplays.Add([ordered]@{ instance = $c.InstanceName; tech = $t })
+    # Intégré (LVDS, eDP, UDI intégré, 0x80000000), virtuel (17) ou pas encore initialisé (-2) : ignoré
+    if ($t -eq 2147483648 -or $t -eq 4294967294 -or $t -in 6, 11, 13, 17) { continue }
+    # « Autre » (-1) arrive sous la forme 4294967295 : trop grand pour [int], il ferait échouer toute l'analyse
+    $conn = if ($t -ge 0 -and $t -lt 100 -and $TECH.ContainsKey([int]$t)) { $TECH[[int]$t] } else { 'video' }
     $m = $ids[$c.InstanceName]; $bp = $sizes[$c.InstanceName]
     $name = Decode $m.UserFriendlyName; if (-not $name) { $name = $byId[($c.InstanceName -replace '_0$', '').ToUpper()].Name }
     $diag = if ($bp.MaxHorizontalImageSize) { [math]::Round([math]::Sqrt([math]::Pow($bp.MaxHorizontalImageSize, 2) + [math]::Pow($bp.MaxVerticalImageSize, 2)) / 2.54, 1) }
@@ -225,7 +241,7 @@ foreach ($b in $all) {
     )
     $d.portType = 'bluetooth'
     if ($null -ne $batt -and $batt -ge 0) { $d.battery = [int]$batt }
-    $btHosts[$n] = $d
+    if ($n) { $btHosts[$n] = $d }   # sans nom, impossible de lui rattacher une sortie audio
 }
 
 # ---------------------------------------------------------------- Audio analogique (jack du PC)
@@ -240,7 +256,9 @@ function Test-EndpointActive([string]$InstanceId) {
 foreach ($a in $all) {
     if ($a.Class -ne 'AudioEndpoint') { continue }
     $n = $a.Name
-    $host_ = $null; foreach ($bn in $btHosts.Keys) { if ($n -like "*$bn*") { $host_ = $btHosts[$bn] } }
+    if (-not $n) { continue }
+    # Comparaison littérale : un nom Bluetooth contenant [ ] * ? ne doit pas servir de motif
+    $host_ = $null; foreach ($bn in $btHosts.Keys) { if ($n.IndexOf($bn, [StringComparison]::OrdinalIgnoreCase) -ge 0) { $host_ = $btHosts[$bn] } }
     # Audio d'un appareil USB (manette, casque USB…) : rattaché à cet appareil, jamais compté comme jack du PC
     $node = if ($a.Parent) { $byId[$a.Parent.ToUpper()] }
     for ($i = 0; $i -lt 4 -and $node -and -not $host_; $i++) {
@@ -272,6 +290,28 @@ foreach ($n in Get-CimInstance -Namespace root/StandardCimv2 MSFT_NetAdapter -Fi
     if ($isUsb) { Set-UsbInfo $d (Find-UsbAttachment $n.PnPDeviceID) } else { $d.portType = 'ethernet' }
 }
 
+# ---------------------------------------------------------------- Ce qui est branché directement sur chaque prise
+# Hub d'un écran ou d'une station USB‑C, appareil « Billboard » (mode alternatif DisplayPort)… : ils ne sont pas listés
+# comme appareils, mais occupent la prise. L'application s'en sert pour relier un écran USB‑C à sa prise.
+$byPort = @{}
+foreach ($n in $all) { if ($n.Parent -and $n.Address -ge 0) { $byPort["$($n.Parent.ToUpper())|$($n.Address)"] = $n } }
+foreach ($c in $connectors) {
+    $l = @($connLanes[$c.id] | Where-Object { $_.Connected } | Sort-Object { -[int]$_.PortSupportsUsb3 }) | Select-Object -First 1
+    if (-not $l) { continue }
+    $node = $byPort["$($l.HubInstanceId.ToUpper())|$($l.Port)"]
+    $vid = '{0:X4}' -f $l.Vid
+    $lname = $null; $lmaker = $null
+    if ($node) {
+        $lname = if ($node.BusDesc) { $node.BusDesc } else { $node.Name }
+        if ($node.Manufacturer -notmatch '^\(|Standard|Microsoft') { $lmaker = $node.Manufacturer }
+    }
+    $c.link = [ordered]@{
+        vid = $vid; pid = ('{0:X4}' -f $l.Pid); hub = [bool]$l.IsHub; billboard = ("$lname" -match 'Billboard')
+        name = $lname; vendor = $(if ($VENDORS.ContainsKey($vid)) { $VENDORS[$vid] } else { $lmaker })
+        selfPowered = [bool]$l.SelfPowered; milliamps = $(if ($l.MaxPowerMa -ge 0) { [int]$l.MaxPowerMa } else { $null })
+    }
+}
+
 # ---------------------------------------------------------------- Alimentation
 $ps = [System.Windows.Forms.SystemInformation]::PowerStatus
 $onAC = "$($ps.PowerLineStatus)" -eq 'Online'
@@ -280,7 +320,7 @@ $st = Get-CimInstance -Namespace root\wmi BatteryStatus | Select-Object -First 1
 $fullMWh = (Get-CimInstance -Namespace root\wmi BatteryFullChargedCapacity | Select-Object -First 1).FullChargedCapacity
 $chargeW = if ($st.Charging -and $st.ChargeRate) { [math]::Round($st.ChargeRate / 1000, 1) } else { $null }
 $drawW = if (-not $onAC -and $st.DischargeRate) { [math]::Round($st.DischargeRate / 1000, 1) } else { $null }
-$usbW = 0.0; foreach ($x in $devices) { if ($null -ne $x.watts) { $usbW += $x.watts } }
+$usbW = 0.0; foreach ($x in $devices) { if ($null -ne $x.watts -and -not $x.poweredByHub) { $usbW += $x.watts } }
 
 if ($onAC) {
     $d = Add-Device -Id 'POWER:AC' -Category 'power' -Name '' -Connection 'ac' -Info @(, @('charge', $(if ($chargeW) { $chargeW } elseif ($hasBattery) { 'full' })))
@@ -313,4 +353,13 @@ if (-not $global:PP_Computer) {
     devices     = $devices
     ports       = $connectors
     power       = $powerInfo
+    # Données brutes pour comprendre un cas non reconnu (export JSON)
+    diagnostic  = [ordered]@{
+        lanes    = @($lanes | ForEach-Object { [ordered]@{
+                hub = $_.HubInstanceId; root = $_.HubIsRoot; port = $_.Port; user = $_.UserConnectable; typeC = $_.TypeC
+                usb3 = $_.PortSupportsUsb3; companion = $_.CompanionPort; connected = $_.Connected; speed = $_.Speed
+                ssPlus = $_.SuperSpeedPlus; ssCap = $_.SuperSpeedCapable; sspCap = $_.SuperSpeedPlusCapable; vid = ('{0:X4}' -f $_.Vid); pid = ('{0:X4}' -f $_.Pid); isHub = $_.IsHub
+                ma = $_.MaxPowerMa; self = $_.SelfPowered } })
+        displays = $rawDisplays
+    }
 } | ConvertTo-Json -Depth 6 -Compress

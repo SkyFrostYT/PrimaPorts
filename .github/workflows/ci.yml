@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Tests (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Dépendances
+        run: npm ci
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - name: Tests (moteur, exports anonymes, textes, collecte réelle)
+        run: npm test
+      - name: Collecteur lancé seul (Windows PowerShell 5.1)
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $s = (& .\collector\collect.ps1) -join '' | ConvertFrom-Json
+          if (-not $s.computer.name) { throw 'Collecte vide' }
+          "PC : $($s.computer.model) · $(@($s.devices).Count) appareil(s) · $(@($s.ports).Count) prise(s)"
+
+  build:
+    name: Installeur et version portable
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run dist
+      - name: Vérifie le contenu du paquet
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # Sur disque : uniquement les deux lanceurs, comparés à l'archive au démarrage
+          $onDisk = (Get-ChildItem dist/win-unpacked/resources/collector).Name | Sort-Object
+          if (($onDisk -join ',') -ne 'watcher.ps1,worker.ps1') { throw "Fichiers inattendus : $onDisk" }
+          # Dans app.asar : tout le collecteur
+          $list = node -e "console.log(require('@electron/asar').listPackage('dist/win-unpacked/resources/app.asar').join('\n'))"
+          foreach ($f in 'collect.ps1', 'Devices.cs', 'UsbTopology.cs', 'worker.ps1', 'watcher.ps1') {
+            if (-not ($list -match [regex]::Escape("collector\$f"))) { throw "$f absent de app.asar" }
+          }
+          'Paquet conforme'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PrimaPorts-windows
+          path: |
+            dist/*.exe
+          if-no-files-found: error
