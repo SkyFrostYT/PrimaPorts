@@ -16,6 +16,8 @@ namespace PrimaPorts
         public bool Connected;
         public int Speed;              // 0 low, 1 full, 2 high, 3 super
         public bool SuperSpeedPlus;
+        // L'appareil pourrait aller plus vite qu'en ce moment (Windows lit ses capacités) : 5 Gbit/s, ou 10 Gbit/s et plus
+        public bool SuperSpeedCapable, SuperSpeedPlusCapable;
         public bool PortSupportsUsb3;
         public bool UserConnectable;
         public bool TypeC;
@@ -122,6 +124,10 @@ namespace PrimaPorts
                         uint protocols = BitConverter.ToUInt32(v2, 8), flags = BitConverter.ToUInt32(v2, 12);
                         port.PortSupportsUsb3 = (protocols & 4) != 0;
                         port.SuperSpeedPlus = (flags & 4) != 0;
+                        // USB_NODE_CONNECTION_INFORMATION_EX_V2_FLAGS : capable de SuperSpeed (2) ou SuperSpeedPlus (8)
+                        // mais branché moins vite
+                        port.SuperSpeedCapable = (flags & 2) != 0;
+                        port.SuperSpeedPlusCapable = (flags & 8) != 0;
                     }
 
                     var ci = new byte[512];

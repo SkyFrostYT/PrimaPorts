@@ -106,6 +106,42 @@
       'export.recharge': 'Recharge : {w} W', 'export.draw': 'Consommation : {w} W', 'export.usb': 'Appareils USB (max déclaré) : {w} W',
       'export.cols': ['Appareil', 'Type', 'Marque', 'Prise', 'Vitesse', 'Puissance (W)', 'Batterie (%)', 'Identifiant'],
       'export.filter.csv': 'Tableur CSV', 'export.filter.json': 'Données JSON', 'export.filter.txt': 'Texte',
+      'menu.settings': 'Paramètres…', 'bar.settings': 'Paramètres',
+      'tab.appearance': 'Apparence', 'tab.general': 'Paramètres',
+      'set.notif': 'Notifications', 'set.notify': 'Notifications Windows', 'set.notify.d': 'Quand la fenêtre est cachée ou en arrière-plan.',
+      'set.notifyPlug': 'Branchements et débranchements', 'set.notifyAdvice': 'Conseils (appareil ralenti, prise trop sollicitée)',
+      'set.muted': 'Appareils silencieux', 'set.muted.none': 'Aucun. Coupez les notifications d’un appareil depuis sa fiche.', 'set.unmute': 'Réactiver',
+      'set.advice': 'Conseils', 'set.advice.show': 'Afficher les conseils',
+      'set.advice.d': 'Prise, câble ou hub qui ralentit un appareil ; prise qui doit fournir trop de courant.',
+      'set.advice.restore': 'Réafficher les conseils masqués ({n})',
+      'set.shortcut': 'Raccourci clavier', 'set.shortcut.on': 'Ouvrir PrimaPorts depuis n’importe où',
+      'set.shortcut.d': 'Le raccourci affiche ou cache la fenêtre, même quand PrimaPorts est dans la zone de notification.',
+      'set.startup': 'Démarrage',
+      'err.shortcut-taken': 'Ce raccourci est déjà utilisé par un autre programme : choisissez-en un autre.',
+      'err.eject-unknown': 'Ce disque n’est plus branché.', 'err.invalid-name': 'Nom trop long (60 caractères au plus).',
+      'adv.title': 'Conseils', 'adv.dismiss': 'Masquer ce conseil',
+      'adv.speed': 'Peut aller plus vite',
+      'adv.speed.usb2-port': '{name} fonctionne à {rate} alors qu’il est compatible {cap} : la prise {port} est en USB 2.',
+      'adv.speed.hub': '{name} fonctionne à {rate} alors qu’il est compatible {cap} : le hub sur lequel il est branché le ralentit.',
+      'adv.speed.cable': '{name} fonctionne à {rate} alors qu’il est compatible {cap} : le câble ou l’adaptateur est sans doute en USB 2.',
+      'adv.speed.gen1': '{name} fonctionne à {rate} alors qu’il est compatible {cap} : la prise ou le câble le limitent.',
+      'adv.speed.unknown': '{name} fonctionne à {rate} alors qu’il est compatible {cap}.',
+      'adv.speed.better': 'À brancher plutôt sur la prise {port}.',
+      'adv.power': 'Prise très sollicitée',
+      'adv.power.text': 'Les appareils branchés sur {port} demandent jusqu’à {w} W, plus que les {max} W qu’elle garantit. Si l’un d’eux se déconnecte tout seul, utilisez un hub alimenté.',
+      'act.rename': 'Renommer', 'act.rename.label': 'Nom de l’appareil', 'act.rename.reset': 'Nom d’origine',
+      'act.save': 'OK', 'act.cancel': 'Annuler', 'act.mute': 'Couper les notifications', 'act.unmute': 'Réactiver les notifications',
+      'act.eject': 'Éjecter', 'act.ejecting': 'Éjection…', 'dev.muted': 'Notifications coupées', 'info.originalName': 'Nom d’origine', 'info.advice': 'Conseil',
+      'ej.ok': 'Peut être débranché', 'ej.okBody': '{name} peut être retiré en toute sécurité.', 'ej.busy': 'Éjection impossible',
+      'ej.busyApp': '{app} utilise encore ce disque. Fermez-le puis réessayez.',
+      'ej.busyAny': 'Un programme utilise encore ce disque. Fermez les fichiers ouverts puis réessayez.',
+      'ej.gone': 'Le disque est déjà débranché.', 'ej.failed': 'Windows refuse d’éjecter ce disque pour le moment.',
+      'map.list': 'Liste des prises', 'map.map': 'Schéma du PC', 'map.edit': 'Placer', 'map.done': 'Terminé',
+      'map.left': 'Gauche', 'map.back': 'Arrière', 'map.right': 'Droite', 'map.front': 'Avant', 'map.unplaced': 'À placer',
+      'map.hint': 'Glissez chaque prise sur le côté du PC où elle se trouve. Au clavier : flèches pour choisir le côté, Suppr pour la retirer.',
+      'map.empty': 'Placez les prises de votre PC pour les retrouver d’un coup d’œil.', 'map.start': 'Placer les prises',
+      'map.free': 'libre', 'map.short.power': 'Secteur', 'map.short.jack': 'Jack', 'map.short.ethernet': 'RJ45', 'map.short.video': 'Vidéo',
+      'map.where.left': 'à gauche', 'map.where.back': 'à l’arrière', 'map.where.right': 'à droite', 'map.where.front': 'à l’avant',
     },
     en: {
       locale: 'en-US',
@@ -206,6 +242,42 @@
       'export.recharge': 'Charging: {w} W', 'export.draw': 'Consumption: {w} W', 'export.usb': 'USB devices (declared max): {w} W',
       'export.cols': ['Device', 'Type', 'Brand', 'Port', 'Speed', 'Power (W)', 'Battery (%)', 'Identifier'],
       'export.filter.csv': 'CSV spreadsheet', 'export.filter.json': 'JSON data', 'export.filter.txt': 'Text',
+      'menu.settings': 'Settings…', 'bar.settings': 'Settings',
+      'tab.appearance': 'Appearance', 'tab.general': 'Settings',
+      'set.notif': 'Notifications', 'set.notify': 'Windows notifications', 'set.notify.d': 'When the window is hidden or in the background.',
+      'set.notifyPlug': 'Plugging and unplugging', 'set.notifyAdvice': 'Tips (slowed-down device, overloaded port)',
+      'set.muted': 'Silenced devices', 'set.muted.none': 'None. Silence a device from its details.', 'set.unmute': 'Unsilence',
+      'set.advice': 'Tips', 'set.advice.show': 'Show tips',
+      'set.advice.d': 'A port, cable or hub slowing a device down; a port asked for too much power.',
+      'set.advice.restore': 'Show hidden tips again ({n})',
+      'set.shortcut': 'Keyboard shortcut', 'set.shortcut.on': 'Open PrimaPorts from anywhere',
+      'set.shortcut.d': 'The shortcut shows or hides the window, even when PrimaPorts sits in the notification area.',
+      'set.startup': 'Startup',
+      'err.shortcut-taken': 'This shortcut is already used by another program: pick another one.',
+      'err.eject-unknown': 'This drive is no longer plugged in.', 'err.invalid-name': 'Name too long (60 characters max).',
+      'adv.title': 'Tips', 'adv.dismiss': 'Hide this tip',
+      'adv.speed': 'Could be faster',
+      'adv.speed.usb2-port': '{name} runs at {rate} although it supports {cap}: port {port} is USB 2.',
+      'adv.speed.hub': '{name} runs at {rate} although it supports {cap}: the hub it is plugged into slows it down.',
+      'adv.speed.cable': '{name} runs at {rate} although it supports {cap}: the cable or adapter is probably USB 2.',
+      'adv.speed.gen1': '{name} runs at {rate} although it supports {cap}: the port or the cable limits it.',
+      'adv.speed.unknown': '{name} runs at {rate} although it supports {cap}.',
+      'adv.speed.better': 'Better plug it into port {port}.',
+      'adv.power': 'Port under strain',
+      'adv.power.text': 'The devices on {port} ask for up to {w} W, more than the {max} W it guarantees. If one of them disconnects by itself, use a powered hub.',
+      'act.rename': 'Rename', 'act.rename.label': 'Device name', 'act.rename.reset': 'Original name',
+      'act.save': 'OK', 'act.cancel': 'Cancel', 'act.mute': 'Silence notifications', 'act.unmute': 'Unsilence notifications',
+      'act.eject': 'Eject', 'act.ejecting': 'Ejecting…', 'dev.muted': 'Notifications silenced', 'info.originalName': 'Original name', 'info.advice': 'Tip',
+      'ej.ok': 'Safe to unplug', 'ej.okBody': '{name} can be safely removed.', 'ej.busy': 'Cannot eject',
+      'ej.busyApp': '{app} is still using this drive. Close it and try again.',
+      'ej.busyAny': 'A program is still using this drive. Close any open files and try again.',
+      'ej.gone': 'The drive is already unplugged.', 'ej.failed': 'Windows refuses to eject this drive for now.',
+      'map.list': 'Port list', 'map.map': 'PC map', 'map.edit': 'Arrange', 'map.done': 'Done',
+      'map.left': 'Left', 'map.back': 'Back', 'map.right': 'Right', 'map.front': 'Front', 'map.unplaced': 'To place',
+      'map.hint': 'Drag each port to the side of the PC where it is. With the keyboard: arrows pick the side, Delete removes it.',
+      'map.empty': 'Place your PC ports to find them at a glance.', 'map.start': 'Place the ports',
+      'map.free': 'free', 'map.short.power': 'Power', 'map.short.jack': 'Jack', 'map.short.ethernet': 'RJ45', 'map.short.video': 'Video',
+      'map.where.left': 'on the left', 'map.where.back': 'at the back', 'map.where.right': 'on the right', 'map.where.front': 'at the front',
     },
   };
 
@@ -253,16 +325,35 @@
     // Message lisible pour une erreur du moteur (codes « collector-… »), sinon le message brut
     const error = e => {
       const m = String((e && e.message) || e || '');
-      const code = (m.match(/collector-[a-z]+/) || [])[0];
+      const code = (m.match(/(collector|eject|shortcut|invalid)-[a-z]+/) || [])[0];
       return code ? t('err.' + code) : m;
     };
     const connLabel = c => ({ usb: 'USB', bluetooth: 'Bluetooth', 'bluetooth-le': 'Bluetooth LE', hdmi: 'HDMI', dp: 'DisplayPort', dvi: 'DVI', vga: 'VGA' }[c] || t('port.' + c));
-    const deviceName = d => d.nameKey ? t('name.' + d.nameKey) : d.name;
+    // Surnom choisi par l'utilisateur, sinon nom traduit (chargeur…) ou nom donné par Windows
+    const deviceName = d => d.alias || (d.nameKey ? t('name.' + d.nameKey) : d.name);
+    const originalName = d => d.nameKey ? t('name.' + d.nameKey) : d.name;
+
+    /**
+     * Conseil lisible : { title, text }.
+     * @param {object} a conseil calculé par app/ports.js
+     * @param {object} snap instantané (noms des appareils et des prises)
+     * @param {(portId: string) => string} [where] emplacement d'une prise sur le PC (« côté droit »), si connu
+     */
+    function advice(a, snap, where) {
+      const port = id => snap.ports.find(p => p.id === id);
+      const place = p => p ? portLabel(p) + (where && where(p.id) ? ` (${where(p.id)})` : '') : '';
+      if (a.kind === 'power') return { title: t('adv.power'), text: t('adv.power.text', { port: place(port(a.portRef)), w: num(a.watts), max: num(a.budgetW) }) };
+      const d = snap.devices.find(x => x.id === a.deviceId);
+      let text = t('adv.speed.' + a.cause, { name: d ? deviceName(d) : '', rate: rate(a.mbps), cap: rate(a.capableMbps), port: place(port(a.portRef)) });
+      if (a.better && port(a.better)) text += ' ' + t('adv.speed.better', { port: place(port(a.better)) });
+      return { title: t('adv.speed'), text };
+    }
     const category = c => t('cat.' + c);
 
     // Lignes de détail d'un appareil : [libellé, valeur, police à chasse fixe ?]
     function infoRows(d, ports) {
       const rows = [];
+      if (d.alias) rows.push([t('info.originalName'), originalName(d)]);
       const port = ports && d.portRef ? ports.find(p => p.id === d.portRef) : null;
       if (port) rows.push([t('info.port'), `${portLabel(port)} (${port.display === d.id ? t('ports.dpAlt') : portStandard(port)})`]);
       if (port && port.watts && port.deviceId === d.id && port.display !== d.id) rows.push([t('info.portPower'), `${num(port.watts)} W`]);
@@ -293,8 +384,8 @@
       return rows;
     }
 
-    return { lang, locale: S.locale, t, num, size, rate, speed, portLabel, portStandard, connLabel, deviceName, category, infoRows, error };
+    return { lang, locale: S.locale, t, num, size, rate, speed, portLabel, portStandard, connLabel, deviceName, originalName, category, infoRows, advice, error };
   }
 
-  return { create, resolve, languages: ['fr', 'en'] };
+  return { create, resolve, languages: ['fr', 'en'], keys: lang => Object.keys(STRINGS[lang] || {}) };
 });

@@ -99,13 +99,54 @@ function computePower(snapshot) {
   if (snapshot.power) snapshot.power.usbW = Math.round(total * 10) / 10;
 }
 
+// Puissance qu'une prise garantit sans négociation : 500 mA en USB 2, 900 mA en USB 3, 1,5 A en USB‑C
+// (la plupart des prises USB‑C donnent au moins 1,5 A ; Windows ne dit pas si elles vont jusqu'à 3 A).
+const budgetW = p => p.type === 'usb-c' ? 7.5 : p.usb3 ? 4.5 : 2.5;
+const isFree = p => !p.deviceId && !p.link;
+
+/** Meilleure prise libre pour un appareil qui pourrait aller plus vite (USB‑C de préférence pour 10 Gbit/s). */
+function betterPort(snapshot, d) {
+  const free = snapshot.ports.filter(p => isFree(p) && p.usb3 && p.id !== d.portRef);
+  if (d.capableMbps >= 10000) return free.find(p => p.type === 'usb-c') || null;
+  return free.find(p => p.type === d.portType) || free[0] || null;
+}
+
+/**
+ * Conseils : ce qui limite un appareil ou une prise, avec une solution quand il y en a une.
+ * - speed : appareil plus lent que ce dont il est capable. Cause : prise USB 2, hub, ou câble / adaptateur.
+ * - power : appareils d'une prise (via un hub non alimenté) qui déclarent plus que ce qu'elle garantit.
+ * Chaque conseil a une clé stable : l'utilisateur peut le masquer.
+ */
+function computeAdvice(snapshot) {
+  const advice = [];
+  const ports = new Map(snapshot.ports.map(p => [p.id, p]));
+  for (const d of snapshot.devices) {
+    if (!(d.capableMbps > 0 && d.speedMbps > 0 && d.capableMbps > d.speedMbps)) continue;
+    const port = ports.get(d.portRef);
+    const cause = d.speedMbps >= 5000 ? 'gen1'
+      : port && !port.usb3 ? 'usb2-port'
+      : viaHub(d) ? 'hub'
+      : port ? 'cable' : 'unknown';
+    const better = cause === 'cable' ? null : betterPort(snapshot, d);
+    advice.push({ key: 'speed:' + d.id, kind: 'speed', deviceId: d.id, portRef: d.portRef || null,
+      mbps: d.speedMbps, capableMbps: d.capableMbps, cause, better: better ? better.id : null });
+  }
+  for (const p of snapshot.ports) {
+    if (p.watts && p.watts > budgetW(p) + 0.01) {
+      advice.push({ key: 'power:' + p.id, kind: 'power', portRef: p.id, deviceId: p.deviceId || null, watts: p.watts, budgetW: budgetW(p) });
+    }
+  }
+  snapshot.advice = advice;
+}
+
 /** Complète un instantané du collecteur (modifié sur place et renvoyé). */
 function enrich(snapshot) {
   snapshot.devices = snapshot.devices || [];
   snapshot.ports = snapshot.ports || [];
   linkDisplays(snapshot);
   computePower(snapshot);
+  computeAdvice(snapshot);
   return snapshot;
 }
 
-module.exports = { enrich, linkDisplays, computePower, usbCCandidates, EDID_TO_USB };
+module.exports = { enrich, linkDisplays, computePower, computeAdvice, usbCCandidates, budgetW, EDID_TO_USB };

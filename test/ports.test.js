@@ -90,3 +90,48 @@ test("DisplayLink : l'écran est rattaché à la prise de l'adaptateur USB", () 
   assert.equal(s.devices[0].portRef, 'a1');
   assert.equal(s.ports[0].deviceId, adapter.id);
 });
+
+// ---------------------------------------------------------------- conseils
+const { computeAdvice } = require('../app/ports');
+
+test('conseil vitesse : appareil USB 3 sur une prise USB 2, une prise USB 3 libre est proposée', () => {
+  const ssd = usbDev('USB\\SSD', 'a2', { portType: 'usb-a', speedMbps: 480, capableMbps: 5000 });
+  const s = enrich(snap([{ ...port('a2', 'usb-a', null, ssd.id), usb3: false }, port('a3', 'usb-a'), port('c1', 'usb-c')], [ssd]));
+  const [a] = s.advice;
+  assert.equal(a.kind, 'speed');
+  assert.equal(a.cause, 'usb2-port');
+  assert.equal(a.better, 'a3', 'même forme de prise de préférence');
+  assert.equal(a.key, 'speed:USB\\SSD');
+});
+
+test('conseil vitesse : hub ou câble en cause, et rien quand tout va bien', () => {
+  const viaHubDev = usbDev('USB\\A', 'a1', { portType: 'usb-a', speedMbps: 480, capableMbps: 5000, info: [['via', 'Hub USB 2']] });
+  const direct = usbDev('USB\\B', 'c1', { speedMbps: 480, capableMbps: 10000 });
+  const fine = usbDev('USB\\C', 'c2', { speedMbps: 5000, capableMbps: 5000 });
+  const s = enrich(snap([port('a1', 'usb-a', null, viaHubDev.id), port('c1', 'usb-c', null, direct.id), port('c2', 'usb-c', null, fine.id)], [viaHubDev, direct, fine]));
+  assert.deepEqual(s.advice.map(a => [a.deviceId, a.cause, a.better]), [['USB\\A', 'hub', null], ['USB\\B', 'cable', null]]);
+});
+
+test('conseil vitesse : 10 Gbit/s possible, 5 Gbit/s obtenus ; une prise USB‑C libre est proposée', () => {
+  const ssd = usbDev('USB\\SSD', 'a1', { portType: 'usb-a', speedMbps: 5000, capableMbps: 10000 });
+  const s = enrich(snap([port('a1', 'usb-a', null, ssd.id), port('a2', 'usb-a'), port('c1', 'usb-c')], [ssd]));
+  assert.equal(s.advice[0].cause, 'gen1');
+  assert.equal(s.advice[0].better, 'c1');
+});
+
+test('conseil puissance : hub non alimenté qui dépasse ce que garantit la prise', () => {
+  const d1 = usbDev('USB\\D1', 'a1', { portType: 'usb-a', watts: 4.5, info: [['via', 'Hub']] });
+  const d2 = usbDev('USB\\D2', 'a1', { portType: 'usb-a', watts: 4.5, info: [['via', 'Hub']] });
+  const mouse = usbDev('USB\\M', 'c1', { watts: 0.1 });
+  const s = enrich(snap([
+    port('a1', 'usb-a', hub('05E3', { selfPowered: false, milliamps: 100 }), d1.id),
+    port('c1', 'usb-c', null, mouse.id),
+  ], [d1, d2, mouse]));
+  assert.deepEqual(s.advice.map(a => [a.kind, a.portRef, a.watts, a.budgetW]), [['power', 'a1', 9.5, 4.5]]);
+});
+
+test('aucun conseil sur un instantané sans prise ni appareil', () => {
+  const s = { ports: [], devices: [] };
+  computeAdvice(s);
+  assert.deepEqual(s.advice, []);
+});

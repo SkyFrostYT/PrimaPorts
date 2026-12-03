@@ -1,5 +1,20 @@
 # Journal des changements
 
+## 1.3.0 — Conseils, schéma du PC, vos appareils
+
+- **Conseils** (sous les prises, discrets et masquables) :
+  - **appareil ralenti** : un SSD ou une clé compatible USB 3 qui tourne à 480 Mbit/s est signalé, avec la cause probable (prise USB 2, hub, câble ou adaptateur USB 2) et une prise libre plus rapide quand il y en a une. Idem pour un appareil 10 Gbit/s limité à 5 Gbit/s ;
+  - **prise trop sollicitée** : quand les appareils d'une prise (via un hub non alimenté) demandent plus que ce qu'elle garantit, PrimaPorts conseille un hub alimenté ;
+  - la pastille de la prise passe à l'orange, et la fiche de l'appareil reprend le conseil. Une notification le signale au branchement.
+- **Schéma du PC** : nouvelle vue des prises (bouton à côté du compteur). On place une fois chaque prise sur son côté (gauche, droite, arrière, avant) par glisser-déposer ou au clavier ; les prises libres restent visibles, et les conseils indiquent « à droite », « à l'arrière »… Les prises HDMI, jack, Ethernet ou secteur placées restent affichées une fois débranchées.
+- **Renommer un appareil** : depuis sa fiche ; le surnom s'affiche partout (liste, prises, journal, notifications) et le nom d'origine reste dans les détails.
+- **Éjecter un disque USB** en toute sécurité depuis sa fiche. Si Windows refuse, PrimaPorts dit pourquoi (« Lightroom utilise encore ce disque »). Seul un disque listé par le collecteur peut être éjecté.
+- **Couper les notifications d'un appareil** depuis sa fiche (ni notification Windows, ni bulle).
+- **Paramètres** (menu **…** ou `Ctrl ,`), onglet à côté de l'apparence : notifications Windows (branchements, conseils), appareils silencieux, conseils affichés ou non, raccourci global, lancement au démarrage de Windows.
+- **Raccourci global** pour afficher / cacher PrimaPorts depuis n'importe où : désactivé par défaut, au choix `Ctrl + Alt + P`, `Ctrl + Shift + P` ou `Alt + Shift + P` ; un raccourci déjà pris par un autre programme est signalé.
+- Exports anonymes : les surnoms, les identifiants USB servant à l'éjection et les données de diagnostic qui désignent un appareil précis sont aussi retirés.
+- Réglages vérifiés au chargement : un `settings.json` abîmé ou modifié à la main ne peut pas activer un raccourci arbitraire.
+
 ## 1.2.1 — Écrans USB‑C
 
 - **Écran branché en USB‑C (DisplayPort alternatif)** : il est maintenant rattaché à sa prise USB‑C, qui n'apparaît plus comme libre (« USB‑C · DisplayPort par USB‑C »). PrimaPorts s'appuie sur le hub USB de l'écran (même fabricant) ou sur l'appareil « Billboard » qui annonce le mode DisplayPort ; avec un seul écran et un seul hub USB‑C, le lien est signalé comme « très probable ».

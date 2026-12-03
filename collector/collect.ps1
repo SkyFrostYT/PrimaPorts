@@ -16,7 +16,7 @@ function Add-Device {
     $d = [ordered]@{
         id = "$Id"; category = $Category; name = "$Name".Trim(); nameKey = $null; connection = $Connection
         status = $Status; vendor = $Vendor; tags = $Tags
-        portType = $null; portRef = $null; speedMbps = $null; watts = $null; milliamps = $null; selfPowered = $false; poweredByHub = $false
+        portType = $null; portRef = $null; speedMbps = $null; capableMbps = $null; eject = $null; watts = $null; milliamps = $null; selfPowered = $false; poweredByHub = $false
         battery = $null; usage = $null
         info = New-Object System.Collections.Generic.List[object]
     }
@@ -87,14 +87,15 @@ foreach ($grp in $connectors | Group-Object { "$($_.type)|$($_.usb3)" }) {
 
 # Remonte de l'appareil jusqu'à la prise du PC, en traversant d'éventuels hubs externes.
 function Find-UsbAttachment([string]$InstanceId) {
-    $node = $byId[$InstanceId.ToUpper()]; $own = $null; $hubs = @(); $selfHub = $false
+    $node = $byId[$InstanceId.ToUpper()]; $own = $null; $ownNode = $null; $hubs = @(); $selfHub = $false
     for ($i = 0; $i -lt 8 -and $node -and $node.Parent; $i++) {
         $parent = $node.Parent.ToUpper()
         $lane = $laneIndex["$parent|$($node.Address)"]
         if ($lane) {
             # Voies suivantes : celles des hubs traversés. Un hub alimenté séparément (écran, station…) fournit le courant.
-            if (-not $own) { $own = $lane } elseif ($lane.SelfPowered) { $selfHub = $true }
-            if ($lane.HubIsRoot) { return @{ lane = $own; root = $lane; connector = $laneToConnector["$parent|$($lane.Port)"]; hubs = $hubs; selfHub = $selfHub } }
+            if (-not $own) { $own = $lane; $ownNode = $node.InstanceId } elseif ($lane.SelfPowered) { $selfHub = $true }
+            # node : l'appareil USB lui-même (celui que Windows éjecte)
+            if ($lane.HubIsRoot) { return @{ lane = $own; node = $ownNode; root = $lane; connector = $laneToConnector["$parent|$($lane.Port)"]; hubs = $hubs; selfHub = $selfHub } }
             $hubs += $byId[$parent].Name
         }
         $node = $byId[$parent]
@@ -114,6 +115,8 @@ function Set-UsbInfo($Device, $Att) {
     if ($Att.selfHub) { $Device.poweredByHub = $true }
     if ($l.Connected) {
         $Device.speedMbps = switch ([int]$l.Speed) { 0 { 1.5 } 1 { 12 } 2 { 480 } 3 { if ($l.SuperSpeedPlus) { 10000 } else { 5000 } } }
+        # Vitesse dont l'appareil est capable, quand Windows la connaît (sert à repérer une prise, un câble ou un hub trop lent)
+        $Device.capableMbps = if ($l.SuperSpeedPlusCapable) { 10000 } elseif ($l.SuperSpeedCapable) { 5000 } else { $null }
         if ($l.MaxPowerMa -ge 0) {
             $Device.milliamps = $l.MaxPowerMa
             $Device.selfPowered = $l.SelfPowered -and $l.MaxPowerMa -eq 0
@@ -187,6 +190,7 @@ foreach ($disk in Get-CimInstance Win32_DiskDrive -Property DeviceID, PNPDeviceI
     }
     if ($tot) { $d.usage = [math]::Round(100 * (1 - $free / $tot)) }
     Set-UsbInfo $d $att
+    if ($att.node -match '^USB\\') { $d.eject = $att.node }   # appareil USB à éjecter (pas le disque lui-même)
 }
 
 # ---------------------------------------------------------------- Écrans externes
@@ -354,7 +358,7 @@ if (-not $global:PP_Computer) {
         lanes    = @($lanes | ForEach-Object { [ordered]@{
                 hub = $_.HubInstanceId; root = $_.HubIsRoot; port = $_.Port; user = $_.UserConnectable; typeC = $_.TypeC
                 usb3 = $_.PortSupportsUsb3; companion = $_.CompanionPort; connected = $_.Connected; speed = $_.Speed
-                ssPlus = $_.SuperSpeedPlus; vid = ('{0:X4}' -f $_.Vid); pid = ('{0:X4}' -f $_.Pid); isHub = $_.IsHub
+                ssPlus = $_.SuperSpeedPlus; ssCap = $_.SuperSpeedCapable; sspCap = $_.SuperSpeedPlusCapable; vid = ('{0:X4}' -f $_.Vid); pid = ('{0:X4}' -f $_.Pid); isHub = $_.IsHub
                 ma = $_.MaxPowerMa; self = $_.SelfPowered } })
         displays = $rawDisplays
     }

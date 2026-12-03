@@ -14,7 +14,8 @@
    * - nom du PC remplacé par « PC » ;
    * - identifiants Windows (qui contiennent souvent un numéro de série) remplacés par device-1, port-1… ;
    * - numéros de série, adresses MAC et Bluetooth retirés, noms de volumes effacés ;
-   * - appareils Bluetooth : leur nom (souvent « iPhone de Prénom ») et celui de leur audio remplacés par bluetoothName(d).
+   * - appareils Bluetooth : leur nom (souvent « iPhone de Prénom ») et celui de leur audio remplacés par bluetoothName(d) ;
+   * - surnoms donnés aux appareils retirés ; données de diagnostic réduites à ce qui ne désigne pas un appareil précis.
    * @param {object} snap instantané du collecteur
    * @param {(d: object) => string} [bluetoothName] nom de remplacement d'un appareil Bluetooth
    */
@@ -35,14 +36,25 @@
       const info = (d.info || [])
         .filter(([k]) => !SENSITIVE.has(k) && !(bt && k === 'audio'))
         .map(([k, v]) => k === 'volume' && v && typeof v === 'object' ? [k, { ...v, label: null }] : [k, v]);
+      const { alias: _nickname, eject: _ejectId, ...rest } = d;   // surnom (« Disque de Jean ») et identifiant USB avec n° de série
       return {
-        ...d,
+        ...rest,
         id: alias('device', d.id),
         portRef: alias('port', d.portRef),
         name: bt && !d.nameKey ? bluetoothName(d) : d.name,
         info,
       };
     });
+    if (s.diagnostic) {
+      const hubs = new Map();
+      const hub = id => { if (!hubs.has(id)) hubs.set(id, `hub-${hubs.size + 1}`); return hubs.get(id); };
+      s.diagnostic = {
+        lanes: (s.diagnostic.lanes || []).map(l => ({ ...l, hub: hub(l.hub) })),
+        displays: (s.diagnostic.displays || []).map(x => ({ ...x, instance: alias('device', x.instance) })),
+      };
+    }
+    // Conseils : mêmes alias que les appareils et les prises
+    s.advice = (s.advice || []).map(a => ({ ...a, key: a.kind, deviceId: alias('device', a.deviceId), portRef: alias('port', a.portRef), better: alias('port', a.better) }));
     return s;
   }
 
