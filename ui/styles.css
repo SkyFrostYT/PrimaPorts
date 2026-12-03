@@ -68,7 +68,9 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .live { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
 .live em { font-style: normal; }
 .live i { width: 7px; height: 7px; border-radius: 50%; background: var(--line-2); }
-.live.on i { background: var(--led); animation: pulse 2.4s infinite; }
+.live.on i { background: var(--led); }
+/* Pulsation brève à chaque analyse, puis immobile : une animation infinie ferait redessiner la fenêtre en continu */
+.live.on.beat i { animation: pulse 2.4s 2; }
 @keyframes pulse { 0% { box-shadow: 0 0 0 0 var(--led); } 70%, 100% { box-shadow: 0 0 0 6px transparent; } }
 .tools { display: flex; gap: 4px; }
 .icon-btn { width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: calc(10px * var(--rk)); background: none; color: var(--ink-2); }
@@ -181,7 +183,7 @@ kbd { font: 11px var(--mono); color: var(--muted); border: 1px solid var(--line-
 .meter { height: 8px; border-radius: calc(8px * var(--rk)); background: var(--sunk); overflow: hidden; }
 .meter i { display: block; height: 100%; border-radius: inherit; background: var(--led); transition: width .6s; }
 .meter.low i { background: var(--amber); }
-.meter.charging i { background-image: linear-gradient(90deg, transparent 0 40%, #ffffff55 50%, transparent 60% 100%); background-size: 200% 100%; animation: charge 2.2s linear infinite; }
+.meter.charging i { background-image: linear-gradient(90deg, transparent 0 40%, #ffffff55 50%, transparent 60% 100%); background-size: 200% 100%; animation: charge 2.2s linear 3; }
 @keyframes charge { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 .kv { display: grid; gap: 0; margin: 0; }
 .kv div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 13px; }

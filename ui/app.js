@@ -348,6 +348,7 @@ async function load() {
     if (s.prefs) state.prefs = s.prefs;
     L = I18N.create(s.lang);
     $('#live').classList.add('on');
+    beat();
     syncLoginItem();
     applyLang();
     // Laisse la fenêtre s'ajuster à la hauteur réelle du contenu (premier lancement)
@@ -367,7 +368,16 @@ async function refresh() {
   finally { btn.classList.remove('spin'); }
 }
 
+// Voyant « En direct » : quelques pulsations à chaque analyse, immobile le reste du temps
+function beat() {
+  const el = $('#live');
+  el.classList.remove('beat');
+  void el.offsetWidth; // relance l'animation
+  el.classList.add('beat');
+}
+
 api.onSnapshot(({ snapshot, events }) => {
+  beat();
   state.snap = snapshot;
   if (events.length) {
     state.history = events.concat(state.history).slice(0, HISTORY_MAX);
