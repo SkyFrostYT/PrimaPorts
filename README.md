@@ -129,6 +129,8 @@ npm test
 
 À chaque envoi sur GitHub, l'intégration continue (`.github/workflows/ci.yml`) lance les tests et le collecteur sur Windows, puis construit l'installeur et la version portable (téléchargeables dans l'onglet *Actions*).
 
+**Publier une version** : mettre à jour `version` dans `package.json`, puis sur GitHub *Releases* → *Draft a new release*, créer un tag qui contient ce numéro (ex. `v1.3.0`) et publier. Le workflow `.github/workflows/release.yml` construit l'application depuis ce tag et ajoute à la release l'installeur, la version portable et leurs empreintes SHA‑256. Pour une release déjà publiée : *Actions* → *Release* → *Run workflow*.
+
 | Dossier / fichier | Rôle |
 | --- | --- |
 | `app/` | Application Electron : fenêtre, icône de notification, notifications, raccourci, moteur de collecte, journal et réglages ; `app/ports.js` relie les écrans USB‑C à leur prise et calcule puissance par prise et conseils. |

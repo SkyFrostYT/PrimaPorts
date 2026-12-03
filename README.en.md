@@ -128,6 +128,8 @@ npm test
 
 On every push to GitHub, continuous integration (`.github/workflows/ci.yml`) runs the tests and the collector on Windows, then builds the installer and the portable version (downloadable from the *Actions* tab).
 
+**Publishing a version**: bump `version` in `package.json`, then on GitHub *Releases* → *Draft a new release*, create a tag containing that number (e.g. `v1.3.0`) and publish. The `.github/workflows/release.yml` workflow builds the app from that tag and attaches the installer, the portable version and their SHA‑256 checksums to the release. For an already published release: *Actions* → *Release* → *Run workflow*.
+
 | Folder / file | Purpose |
 | --- | --- |
 | `app/` | Electron app: window, tray icon, notifications, shortcut, collection engine, activity log and settings; `app/ports.js` links USB‑C displays to their port and computes per-port power and tips. |
