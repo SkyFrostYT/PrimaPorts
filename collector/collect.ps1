@@ -193,7 +193,8 @@ $hasUsbC = @($connectors | Where-Object { $_.type -eq 'usb-c' }).Count -gt 0
 foreach ($c in Get-CimInstance -Namespace root\wmi WmiMonitorConnectionParams) {
     $t = [int64]$c.VideoOutputTechnology
     if ($t -eq 2147483648 -or $t -in 6, 11, 13, 16) { continue }   # écran intégré ou indirect
-    $conn = if ($TECH.ContainsKey([int]$t)) { $TECH[[int]$t] } else { 'video' }
+    # « Autre » (-1) arrive sous la forme 4294967295 : trop grand pour [int], il ferait échouer toute l'analyse
+    $conn = if ($t -ge 0 -and $t -lt 100 -and $TECH.ContainsKey([int]$t)) { $TECH[[int]$t] } else { 'video' }
     $m = $ids[$c.InstanceName]; $bp = $sizes[$c.InstanceName]
     $name = Decode $m.UserFriendlyName; if (-not $name) { $name = $byId[($c.InstanceName -replace '_0$', '').ToUpper()].Name }
     $diag = if ($bp.MaxHorizontalImageSize) { [math]::Round([math]::Sqrt([math]::Pow($bp.MaxHorizontalImageSize, 2) + [math]::Pow($bp.MaxVerticalImageSize, 2)) / 2.54, 1) }

@@ -25,6 +25,7 @@
 
 ### Corrections
 - Un appareil Bluetooth sans nom n'est plus présenté comme la source de toutes les sorties audio du PC ; les noms contenant `[ ]` sont gérés.
+- **L'analyse entière échouait** quand Windows signale un écran branché par une connexion « autre » (machines virtuelles, certains adaptateurs DisplayLink ou écrans virtuels) : il est maintenant affiché comme sortie vidéo.
 - Débit des prises USB 3 : « 5 Gbit/s ou plus » (ou « 10 Gbit/s ou plus » quand un appareil y fonctionne à cette vitesse), au lieu d'un « jusqu'à 5 Gbit/s » faux sur les prises rapides.
 
 ### Développement
