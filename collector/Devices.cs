@@ -19,6 +19,13 @@ namespace PrimaPorts
         public int BtBattery = -1;
     }
 
+    public class EjectResult
+    {
+        public int Code;          // CONFIGRET : 0 = réussi
+        public int Veto;          // PNP_VETO_TYPE : raison du refus
+        public string VetoName;   // programme, service ou appareil qui bloque
+    }
+
     public static class Devices
     {
         [StructLayout(LayoutKind.Sequential)]
@@ -91,6 +98,31 @@ namespace PrimaPorts
             }
             finally { SetupDiDestroyDeviceInfoList(set); }
             return list;
+        }
+
+        // ------------------------------------------------------------ éjection (« Retirer le périphérique en toute sécurité »)
+        [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
+        static extern int CM_Locate_DevNodeW(out int devInst, string instanceId, int flags);
+        [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
+        static extern int CM_Request_Device_EjectW(int devInst, out int vetoType, StringBuilder vetoName, int nameLength, int flags);
+
+        /// <summary>
+        /// Demande à Windows d'arrêter l'appareil pour qu'il puisse être débranché. Comme un nom de veto est demandé,
+        /// Windows n'affiche aucune fenêtre : en cas de refus, il dit pourquoi (programme qui utilise le disque…).
+        /// Code 0 : éjecté. Code 13 (CR_NO_SUCH_DEVNODE) : appareil déjà parti.
+        /// </summary>
+        public static EjectResult Eject(string instanceId)
+        {
+            var r = new EjectResult();
+            int dev;
+            r.Code = CM_Locate_DevNodeW(out dev, instanceId, 0);
+            if (r.Code != 0) return r;
+            var name = new StringBuilder(260);
+            int veto;
+            r.Code = CM_Request_Device_EjectW(dev, out veto, name, name.Capacity, 0);
+            r.Veto = veto;
+            r.VetoName = name.ToString();
+            return r;
         }
 
         static string Str(IntPtr set, ref SP_DEVINFO_DATA info, DEVPROPKEY key, byte[] buf)

@@ -1,5 +1,6 @@
 ﻿# Processus PowerShell persistant : chaque ligne "collect" sur stdin produit un instantané JSON
 # suivi d'une ligne de fin. Garder le processus chaud évite ~2 s d'initialisation CIM par collecte.
+# Une ligne "eject <identifiant en base64>" demande à Windows d'éjecter un disque USB (même format de réponse).
 #
 # Au démarrage, l'application envoie sur stdin trois lignes en base64 (UTF-8) : Devices.cs,
 # UsbTopology.cs puis collect.ps1. Ce code vient de l'archive de l'application, dont Electron vérifie
@@ -34,6 +35,17 @@ while ($true) {
     if ($line -eq 'collect') {
         if ($loadError) { $json = Format-Error $loadError }
         else { try { $json = (& $collect) -join '' } catch { $json = Format-Error $_ } }
+        Write-Answer $json
+    }
+    elseif ($line.StartsWith('eject ')) {
+        if ($loadError) { $json = Format-Error $loadError }
+        else {
+            try {
+                $id = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($line.Substring(6)))
+                $r = [PrimaPorts.Devices]::Eject($id)
+                $json = [ordered]@{ code = $r.Code; veto = $r.Veto; vetoName = $r.VetoName } | ConvertTo-Json -Compress
+            } catch { $json = Format-Error $_ }
+        }
         Write-Answer $json
     }
 }

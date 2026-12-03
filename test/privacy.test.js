@@ -48,3 +48,17 @@ test("ne modifie pas l'instantané d'origine", () => {
   anonymize(snap);
   assert.equal(JSON.stringify(snap), before);
 });
+
+test('surnoms, identifiants à éjecter, diagnostic et conseils anonymisés', () => {
+  const s = JSON.parse(JSON.stringify(snap));
+  s.devices[0].alias = 'Disque de Jean';
+  s.devices[0].eject = 'USB\\VID_0781&PID_5581\\4C530001';
+  s.diagnostic = { lanes: [{ hub: 'USB\\ROOT_HUB30\\4&1A2B&0', port: 1 }], displays: [{ instance: 'DISPLAY\\DELA1B2\\5&1A2B&0_UID1', tech: 10 }] };
+  s.advice = [{ key: 'speed:' + s.devices[0].id, kind: 'speed', deviceId: s.devices[0].id, portRef: s.ports[0].id, better: null }];
+  const a = anonymize(s);
+  const text = JSON.stringify(a);
+  for (const secret of ['Jean', '4C530001', '1A2B']) assert.ok(!text.includes(secret), `« ${secret} » ne doit plus apparaître`);
+  assert.equal(a.devices[0].alias, undefined);
+  assert.equal(a.advice[0].deviceId, a.devices[0].id, 'le conseil vise toujours le même appareil');
+  assert.equal(a.diagnostic.lanes[0].hub, 'hub-1');
+});

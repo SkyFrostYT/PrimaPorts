@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const childProcess = require('child_process');
 const { EventEmitter } = require('events');
+const Ports = require('./ports');
 
 // Chemin complet : jamais un « powershell.exe » trouvé dans le dossier courant ou le PATH
 const POWERSHELL = path.win32.join(process.env.SystemRoot || process.env.windir || 'C:\\Windows',
@@ -23,6 +24,26 @@ const END = '<<<END>>>';
 const isActive = d => d.status !== 'paired' && !(d.tags || []).some(t => t === 'internal' || t === 'virtual');
 const stripBom = s => s.replace(/^\uFEFF/, '');
 const fail = code => Object.assign(new Error(code), { code });
+
+// Préférences modifiables depuis l'interface (valeur par défaut, validation)
+const SHORTCUTS = ['CommandOrControl+Alt+P', 'CommandOrControl+Shift+P', 'Alt+Shift+P'];
+const PREFS = {
+  notify: [true, v => typeof v === 'boolean'],          // notifications Windows
+  notifyPlug: [true, v => typeof v === 'boolean'],      // … pour les branchements / débranchements
+  notifyAdvice: [true, v => typeof v === 'boolean'],    // … pour les conseils (appareil ralenti, prise trop sollicitée)
+  advice: [true, v => typeof v === 'boolean'],          // conseils affichés dans la fenêtre
+  shortcut: [null, v => v === null || SHORTCUTS.includes(v)],   // raccourci global : désactivé par défaut
+};
+const MAX_NAME = 60, MAX_ENTRIES = 500;
+const validId = id => typeof id === 'string' && id.length > 0 && id.length <= 512;
+// Débris de l'ancienne version ou fichier modifié à la main : on ne garde que ce qui est valide
+function cleanSettings(s) {
+  for (const [k, [def, ok]] of Object.entries(PREFS)) if (!(k in s) || !ok(s[k])) s[k] = def;
+  const names = s.names && typeof s.names === 'object' && !Array.isArray(s.names) ? s.names : {};
+  s.names = Object.fromEntries(Object.entries(names).filter(([id, n]) => validId(id) && typeof n === 'string' && n.trim() && n.length <= MAX_NAME).slice(0, MAX_ENTRIES));
+  for (const k of ['muted', 'dismissed']) s[k] = (Array.isArray(s[k]) ? s[k] : []).filter(validId).slice(0, MAX_ENTRIES);
+  return s;
+}
 
 class Core extends EventEmitter {
   /**
@@ -50,7 +71,7 @@ class Core extends EventEmitter {
     this.history = (Array.isArray(history) ? history : []).map(e => e.id === 'POWER:AC' && !e.nameKey
       ? { ...e, nameKey: 'charger', connection: 'ac', port: { type: 'power' } } : e);
     const settings = this.#read(this.settingsFile, {});
-    this.settings = { chargerW: null, draws: [], lang: 'auto', ...(settings && typeof settings === 'object' ? settings : {}) };
+    this.settings = cleanSettings({ chargerW: null, draws: [], lang: 'auto', ...(settings && typeof settings === 'object' ? settings : {}) });
     if (!Array.isArray(this.settings.draws)) this.settings.draws = [];
     this.inflight = null;
     this.again = false;
@@ -237,7 +258,10 @@ class Core extends EventEmitter {
     });
   }
 
-  #collect() {
+  #collect() { return this.#ask('collect'); }
+
+  // Envoie une commande au worker ; il répond par un JSON suivi de la ligne de fin, dans l'ordre des demandes
+  #ask(line) {
     return new Promise((resolve, reject) => {
       if (this.fatal) return reject(this.fatal);
       const w = this.worker;
@@ -251,7 +275,7 @@ class Core extends EventEmitter {
         try { w.kill(); } catch { /* déjà arrêté */ }
       }, this.timeoutMs);
       w.state.pending.push(p);
-      w.stdin.write('collect\n');
+      w.stdin.write(line + '\n');
     });
   }
 
@@ -263,6 +287,8 @@ class Core extends EventEmitter {
       if (next.error) throw new Error(String(next.error));
       next.devices = (Array.isArray(next.devices) ? next.devices : []).filter(isActive);
       next.ports = Array.isArray(next.ports) ? next.ports : [];
+      Ports.enrich(next);   // écrans USB‑C reliés à leur prise, puissance par prise, conseils
+      this.#applyNames(next);
       next.power = this.#enrichPower(next.power || {});
       const events = this.snapshot ? Core.diff(this.snapshot, next) : [];
       this.snapshot = next;
@@ -287,7 +313,7 @@ class Core extends EventEmitter {
     const ev = (type, d) => {
       const p = ports.get(d.portRef);
       return {
-        time: next.generatedAt, type, id: d.id, name: d.name, nameKey: d.nameKey, category: d.category, connection: d.connection,
+        time: next.generatedAt, type, id: d.id, name: d.name, nameKey: d.nameKey, alias: d.alias, category: d.category, connection: d.connection,
         port: p ? { type: p.type, usb3: p.usb3, n: p.n } : d.portType ? { type: d.portType } : null,
       };
     };
@@ -334,6 +360,72 @@ class Core extends EventEmitter {
     return lang;
   }
 
+  // ---------------------------------------------------------------- préférences, noms, éjection
+  get prefs() {
+    const { names, muted, dismissed } = this.settings;
+    return { ...Object.fromEntries(Object.keys(PREFS).map(k => [k, this.settings[k]])), names, muted, dismissed };
+  }
+
+  setPref(key, value) {
+    if (!Object.hasOwn(PREFS, key) || !PREFS[key][1](value)) throw fail('invalid-pref');
+    this.settings[key] = value;
+    this.#saveSettings();
+    return this.prefs;
+  }
+
+  // Surnom d'un appareil (texte vide : nom d'origine)
+  setName(id, name) {
+    if (!validId(id) || typeof name !== 'string') throw fail('invalid-name');
+    const n = name.replace(/[\x00-\x1f\x7f]+/g, ' ').trim();
+    if (n.length > MAX_NAME) throw fail('invalid-name');
+    const names = { ...this.settings.names };
+    if (n) names[id] = n; else delete names[id];
+    if (Object.keys(names).length > MAX_ENTRIES) throw fail('invalid-name');
+    this.settings.names = names;
+    this.#saveSettings();
+    this.#republish();
+    return this.prefs;
+  }
+
+  #toggle(list, id, on) {
+    if (!validId(id)) throw fail('invalid-id');
+    const set = new Set(this.settings[list]);
+    on ? set.add(id) : set.delete(id);
+    if (set.size > MAX_ENTRIES) throw fail('invalid-id');
+    this.settings[list] = [...set];
+    this.#saveSettings();
+    return this.prefs;
+  }
+  setMuted(id, on) { return this.#toggle('muted', id, !!on); }        // plus de notification pour cet appareil
+  dismissAdvice(key) { return this.#toggle('dismissed', key, true); } // conseil masqué
+  restoreAdvice() { this.settings.dismissed = []; this.#saveSettings(); return this.prefs; }
+
+  #applyNames(snap) {
+    for (const d of snap.devices) {
+      if (this.settings.names[d.id]) d.alias = this.settings.names[d.id]; else delete d.alias;
+    }
+  }
+  #republish() {
+    if (!this.snapshot) return;
+    this.#applyNames(this.snapshot);
+    this.emit('snapshot', { snapshot: this.snapshot, events: [] });
+  }
+
+  /**
+   * Éjecte un disque USB de l'instantané courant. L'interface ne donne que l'identifiant de l'appareil :
+   * l'appareil USB réellement éjecté vient du collecteur, jamais d'ailleurs.
+   * @returns {{ ok: boolean, code: number, veto: number, vetoName: string }}
+   */
+  async eject(id) {
+    const d = this.snapshot?.devices.find(x => x.id === id);
+    if (!d || d.category !== 'storage' || typeof d.eject !== 'string' || !/^USB\\[^\r\n]{1,500}$/i.test(d.eject)) throw fail('eject-unknown');
+    const r = await this.#ask('eject ' + Buffer.from(d.eject, 'utf8').toString('base64'));
+    if (!r || typeof r !== 'object' || r.error) throw fail('collector-unreadable');
+    // Le disque disparaît : on n'attend pas l'événement Windows pour mettre l'affichage à jour
+    if (r.code === 0) this.#later(() => this.refresh().catch(() => {}), 600);
+    return { ok: r.code === 0, code: Number(r.code), veto: Number(r.veto) || 0, vetoName: String(r.vetoName || '') };
+  }
+
   clearHistory() {
     this.history = [];
     this.#saveHistory();
@@ -341,4 +433,4 @@ class Core extends EventEmitter {
   }
 }
 
-module.exports = { Core, POWERSHELL };
+module.exports = { Core, POWERSHELL, SHORTCUTS };
