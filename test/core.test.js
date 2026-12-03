@@ -199,6 +199,74 @@ test('réglages validés', () => {
   assert.equal(JSON.parse(fs.readFileSync(core.settingsFile, 'utf8')).chargerW, 65);
 });
 
+test('préférences : valeurs par défaut, validation, raccourci désactivé par défaut', () => {
+  const core = makeCore({ spawn: fakePowerShell().spawn });
+  assert.deepEqual(core.prefs, { notify: true, notifyPlug: true, notifyAdvice: true, advice: true, shortcut: null, names: {}, muted: [], dismissed: [] });
+  assert.equal(core.setPref('notifyPlug', false).notifyPlug, false);
+  assert.equal(core.setPref('shortcut', 'CommandOrControl+Alt+P').shortcut, 'CommandOrControl+Alt+P');
+  assert.throws(() => core.setPref('shortcut', 'Ctrl+Alt+Delete'), /invalid-pref/);
+  assert.throws(() => core.setPref('notify', 'oui'), /invalid-pref/);
+  assert.throws(() => core.setPref('__proto__', true), /invalid-pref/);
+  assert.throws(() => core.setName('X', 'a'.repeat(61)), /invalid-name/);
+  assert.throws(() => core.setMuted('', true), /invalid-id/);
+  core.stop();
+});
+
+test('réglages abîmés ou modifiés à la main : remplacés par des valeurs sûres', () => {
+  const dataDir = tmp();
+  fs.writeFileSync(path.join(dataDir, 'settings.json'), JSON.stringify({ notify: 'yes', shortcut: 'Alt+F4', names: { X: 42, Y: ' Clé ' }, muted: 'X', dismissed: [1, 'speed:Y'] }));
+  const core = makeCore({ dataDir, spawn: fakePowerShell().spawn });
+  assert.equal(core.prefs.notify, true);
+  assert.equal(core.prefs.shortcut, null);
+  assert.deepEqual(core.prefs.names, { Y: ' Clé ' });
+  assert.deepEqual(core.prefs.muted, []);
+  assert.deepEqual(core.prefs.dismissed, ['speed:Y']);
+  core.stop();
+});
+
+test('surnoms : appliqués aux appareils et aux événements, retirés avec un nom vide, enregistrés', async () => {
+  const sequence = [snap([mouse]), snap([mouse, disk])];
+  const ps = fakePowerShell((p, line) => { if (line === 'collect') p.reply(sequence.shift() || snap([mouse, disk])); });
+  const core = makeCore({ spawn: ps.spawn });
+  core.start();
+  await wait(30);   // première collecte (lancée par start) terminée
+  const published = [];
+  core.on('snapshot', x => published.push(x));
+  core.setName(disk.id, '  Clé\nrouge ');
+  core.setName(mouse.id, 'Souris du bureau');
+  assert.equal(published.at(-1).snapshot.devices[0].alias, 'Souris du bureau', "l'affichage est mis à jour tout de suite");
+  const s = await core.refresh();
+  assert.equal(s.devices.find(d => d.id === disk.id).alias, 'Clé rouge');
+  assert.equal(published.at(-1).events[0].alias, 'Clé rouge', 'le journal garde le surnom');
+  core.setName(mouse.id, '');
+  assert.equal(core.snapshot.devices[0].alias, undefined);
+  core.setMuted(disk.id, true);
+  core.dismissAdvice('speed:' + disk.id);
+  core.stop();
+  const saved = JSON.parse(fs.readFileSync(core.settingsFile, 'utf8'));
+  assert.deepEqual(saved.names, { [disk.id]: 'Clé rouge' });
+  assert.deepEqual(saved.muted, [disk.id]);
+  assert.deepEqual(saved.dismissed, ['speed:' + disk.id]);
+});
+
+test("éjection : seul un disque USB de l'instantané peut être éjecté, par l'identifiant venu du collecteur", async () => {
+  const usbDisk = { ...disk, eject: 'USB\\VID_0781&PID_5581\\4C530001' };
+  const ps = fakePowerShell((p, line) => {
+    if (line === 'collect') p.reply(snap([mouse, usbDisk]));
+    else if (line.startsWith('eject ')) p.reply({ code: 23, veto: 3, vetoName: 'C:\\Program Files\\App\\photos.exe' });
+  });
+  const core = makeCore({ spawn: ps.spawn });
+  core.start();
+  await core.refresh();
+  await assert.rejects(core.eject(mouse.id), /eject-unknown/, "une souris ne s'éjecte pas");
+  await assert.rejects(core.eject('USB\\VID_0000&PID_0000\\INVENTE'), /eject-unknown/, 'identifiant inconnu refusé');
+  const r = await core.eject(disk.id);
+  assert.deepEqual(r, { ok: false, code: 23, veto: 3, vetoName: 'C:\\Program Files\\App\\photos.exe' });
+  const sent = ps.workers()[0].lines.find(l => l.startsWith('eject '));
+  assert.equal(Buffer.from(sent.slice(6), 'base64').toString('utf8'), usbDisk.eject);
+  core.stop();
+});
+
 // Test réel : le vrai collecteur, lancé par le vrai PowerShell (CI Windows)
 test('Windows : collecte réelle par worker.ps1', { skip: process.platform !== 'win32', timeout: 120000 }, async () => {
   const core = makeCore({ timeoutMs: 90000 });
@@ -211,5 +279,11 @@ test('Windows : collecte réelle par worker.ps1', { skip: process.platform !== '
     // Deuxième collecte sur le même worker (types C# déjà compilés)
     const s2 = await core.refresh();
     assert.ok(s2.generatedAt);
+    assert.ok(Array.isArray(s2.advice));
+    // Éjection d'un appareil qui n'existe pas : Windows répond « introuvable » (CR_NO_SUCH_DEVNODE), sans rien éjecter
+    core.snapshot = { ...s2, devices: [{ id: 'TEST', category: 'storage', eject: 'USB\\VID_0000&PID_0000\\PRIMAPORTS-TEST' }] };
+    const r = await core.eject('TEST');
+    assert.equal(r.ok, false);
+    assert.equal(r.code, 13);
   } finally { core.stop(); }
 });

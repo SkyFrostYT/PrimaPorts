@@ -1,6 +1,6 @@
 // PrimaPorts — application de bureau (processus principal Electron).
 'use strict';
-const { app, BrowserWindow, ipcMain, Tray, Menu, Notification, dialog, nativeImage, shell, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, Tray, Menu, Notification, dialog, nativeImage, shell, screen, globalShortcut } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { fileURLToPath } = require('url');
@@ -162,6 +162,19 @@ function showWindow() {
   win.show();
   win.focus();
 }
+const toggleWindow = () => win.isVisible() && win.isFocused() ? win.hide() : showWindow();
+
+// ------------------------------------------------------------------ raccourci global (désactivé par défaut)
+let shortcut = null;
+function applyShortcut(accel) {
+  if (shortcut) { globalShortcut.unregister(shortcut); shortcut = null; }
+  if (!accel) return true;
+  // Déjà pris par un autre programme : register renvoie false (ou lève une erreur)
+  let ok = false;
+  try { ok = globalShortcut.register(accel, toggleWindow); } catch { ok = false; }
+  if (ok) shortcut = accel;
+  return ok;
+}
 
 // ------------------------------------------------------------------ zone de notification
 function createTray() {
@@ -197,6 +210,23 @@ function setOpenAtLogin(on) {
   return openAtLogin();
 }
 
+// Branchements à signaler, selon les réglages : appareils silencieux ignorés ; un appareil ralenti ou une prise
+// trop sollicitée ajoute son conseil (ou le notifie seul si les branchements ne sont pas notifiés).
+function notifyEvents({ snapshot, events }) {
+  const p = core.settings;
+  if (!p.notify) return;
+  const advice = p.advice && p.notifyAdvice ? (snapshot.advice || []).filter(a => !p.dismissed.includes(a.key)) : [];
+  for (const e of events.filter(x => !p.muted.includes(x.id)).slice(0, 3)) {
+    const d = e.type === 'added' && snapshot.devices.find(x => x.id === e.id);
+    const a = d && advice.find(x => x.deviceId === d.id || (x.kind === 'power' && x.portRef === d.portRef));
+    const tip = a ? L.advice(a, snapshot) : null;
+    if (p.notifyPlug) {
+      const port = typeof e.port === 'string' ? e.port : L.portLabel(e.port) || L.connLabel(e.connection);
+      notify(L.deviceName(e), `${L.t('ev.' + e.type)}${port ? ' · ' + port : ''}${tip ? '\n' + tip.title : ''}`);
+    } else if (tip) notify(`${tip.title} · ${L.deviceName(e)}`, tip.text);
+  }
+}
+
 function notify(title, body) {
   if (Notification.isSupported()) new Notification({ title, body, icon: appIcon?.large || asset('icon.png'), silent: true }).show();
 }
@@ -209,12 +239,7 @@ function initCore() {
     win?.webContents.send('snapshot', payload);
     updateTrayMenu();
     // Notification Windows quand la fenêtre n'est pas sous les yeux
-    if (!win?.isVisible() || !win.isFocused()) {
-      for (const e of payload.events.slice(0, 3)) {
-        const port = typeof e.port === 'string' ? e.port : L.portLabel(e.port) || L.connLabel(e.connection);
-        notify(L.deviceName(e), `${L.t('ev.' + e.type)}${port ? ' · ' + port : ''}`);
-      }
-    }
+    if (!win?.isVisible() || !win.isFocused()) notifyEvents(payload);
   });
   core.on('error', () => { /* le collecteur redémarre seul ; l'interface affiche l'erreur à la demande */ });
 }
@@ -264,6 +289,7 @@ const handle = (channel, fn) => ipcMain.handle(channel, (e, ...args) => {
 handle('state', async () => ({
   snapshot: core.snapshot || await core.refresh(),
   history: core.history,
+  prefs: core.prefs,
   openAtLogin: openAtLogin(),
   langPref: core.settings.lang,
   lang: L.lang,
@@ -278,6 +304,19 @@ handle('set-lang', pref => {
 handle('refresh', () => core.refresh());
 handle('set-charger', w => core.setChargerW(w));
 handle('clear-history', () => core.clearHistory());
+handle('set-pref', (key, value) => {
+  if (key === 'shortcut') {
+    const prefs = core.setPref(key, value);   // valide la valeur avant de toucher aux raccourcis
+    if (!applyShortcut(value)) { core.setPref('shortcut', null); throw new Error('shortcut-taken'); }
+    return prefs;
+  }
+  return core.setPref(key, value);
+});
+handle('set-name', (id, name) => core.setName(id, name));
+handle('set-muted', (id, on) => core.setMuted(id, on));
+handle('dismiss-advice', key => core.dismissAdvice(key));
+handle('restore-advice', () => core.restoreAdvice());
+handle('eject', id => core.eject(id));
 handle('set-open-at-login', on => setOpenAtLogin(!!on));
 handle('set-theme', ({ dark, bg, ink } = {}) => {
   colors = isHex(bg) && isHex(ink) ? { bg, ink } : THEMES[dark ? 'dark' : 'light'];
@@ -321,6 +360,7 @@ handle('save-file', async ({ name, content, filters } = {}) => {
 // ------------------------------------------------------------------ cycle de vie
 app.on('second-instance', showWindow);
 app.on('before-quit', () => { quitting = true; core?.stop(); });
+app.on('will-quit', () => globalShortcut.unregisterAll());
 app.on('window-all-closed', e => e.preventDefault());
 
 app.whenReady().then(() => {
@@ -328,4 +368,6 @@ app.whenReady().then(() => {
   createWindow();
   createTray();
   startCore();
+  // Raccourci choisi lors d'une session précédente ; s'il est pris entre-temps, il est désactivé
+  if (core.settings.shortcut && !applyShortcut(core.settings.shortcut)) core.setPref('shortcut', null);
 });

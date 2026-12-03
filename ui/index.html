@@ -39,7 +39,7 @@
             <button type="button" data-export="copy" data-i18n="menu.copy"></button>
             <button type="button" class="check" role="menuitemcheckbox" aria-checked="false" data-anonymize data-i18n="menu.anonymize" data-i18n-title="menu.anonymizeHint"></button>
             <hr>
-            <button type="button" class="check" role="menuitemcheckbox" aria-checked="false" data-login-item data-i18n="menu.login"></button>
+            <button type="button" data-settings data-i18n="menu.settings"></button>
           </div>
         </div>
         <button class="icon-btn" id="customizeBtn" type="button" data-customize data-i18n-title="bar.customize" data-i18n-aria="bar.customize">
@@ -55,9 +55,20 @@
       <section class="card" aria-labelledby="portsTitle">
         <div class="card-head">
           <h2 id="portsTitle" data-i18n="ports.title"></h2>
-          <span class="muted" id="portsSummary"></span>
+          <div class="head-tools">
+            <span class="muted" id="portsSummary"></span>
+            <button class="link" id="mapEditBtn" type="button" hidden></button>
+            <div class="seg seg-icons" role="radiogroup" id="viewSeg">
+              <button type="button" role="radio" data-view="list" data-i18n-title="map.list" data-i18n-aria="map.list" aria-checked="true">
+                <svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg></button>
+              <button type="button" role="radio" data-view="map" data-i18n-title="map.map" data-i18n-aria="map.map" aria-checked="false">
+                <svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M2.5 10v4M21.5 10v4M10 2.5h4M10 21.5h4"/></svg></button>
+            </div>
+          </div>
         </div>
         <div class="sockets" id="sockets"><div class="skeleton"></div></div>
+        <div id="pcmap" hidden></div>
+        <ul class="advice" id="advice" hidden></ul>
       </section>
 
       <section class="card" aria-labelledby="devTitle">

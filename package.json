@@ -1,7 +1,7 @@
 {
   "name": "primaports",
   "productName": "PrimaPorts",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Les ports actifs de votre PC, en temps réel / Your PC's active ports, in real time.",
   "author": "PrimaPorts",
   "license": "UNLICENSED",
@@ -9,7 +9,7 @@
   "main": "app/main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node --test test/core.test.js test/privacy.test.js test/i18n.test.js test/style.test.js",
+    "test": "node --test test/core.test.js test/privacy.test.js test/i18n.test.js test/style.test.js test/ports.test.js",
     "dist": "electron-builder --win nsis portable --publish never"
   },
   "build": {
