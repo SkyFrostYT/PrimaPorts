@@ -69,6 +69,8 @@ foreach ($hub in $lanes | Where-Object { $_.HubIsRoot -and $_.UserConnectable } 
             id = "$($hub.Name)|$(($g | ForEach-Object Port) -join '+')"
             type = $(if (@($g | Where-Object TypeC).Count) { 'usb-c' } else { 'usb-a' })
             usb3 = @($g | Where-Object PortSupportsUsb3).Count -gt 0
+            # 10 Gbit/s ou plus constaté : un appareil branché y fonctionne en SuperSpeedPlus
+            ssPlus = @($g | Where-Object { $_.Connected -and $_.SuperSpeedPlus }).Count -gt 0
             n = $null; deviceId = $null
         }
         $connectors.Add($c)
@@ -191,7 +193,8 @@ $hasUsbC = @($connectors | Where-Object { $_.type -eq 'usb-c' }).Count -gt 0
 foreach ($c in Get-CimInstance -Namespace root\wmi WmiMonitorConnectionParams) {
     $t = [int64]$c.VideoOutputTechnology
     if ($t -eq 2147483648 -or $t -in 6, 11, 13, 16) { continue }   # écran intégré ou indirect
-    $conn = if ($TECH.ContainsKey([int]$t)) { $TECH[[int]$t] } else { 'video' }
+    # « Autre » (-1) arrive sous la forme 4294967295 : trop grand pour [int], il ferait échouer toute l'analyse
+    $conn = if ($t -ge 0 -and $t -lt 100 -and $TECH.ContainsKey([int]$t)) { $TECH[[int]$t] } else { 'video' }
     $m = $ids[$c.InstanceName]; $bp = $sizes[$c.InstanceName]
     $name = Decode $m.UserFriendlyName; if (-not $name) { $name = $byId[($c.InstanceName -replace '_0$', '').ToUpper()].Name }
     $diag = if ($bp.MaxHorizontalImageSize) { [math]::Round([math]::Sqrt([math]::Pow($bp.MaxHorizontalImageSize, 2) + [math]::Pow($bp.MaxVerticalImageSize, 2)) / 2.54, 1) }
@@ -225,7 +228,7 @@ foreach ($b in $all) {
     )
     $d.portType = 'bluetooth'
     if ($null -ne $batt -and $batt -ge 0) { $d.battery = [int]$batt }
-    $btHosts[$n] = $d
+    if ($n) { $btHosts[$n] = $d }   # sans nom, impossible de lui rattacher une sortie audio
 }
 
 # ---------------------------------------------------------------- Audio analogique (jack du PC)
@@ -240,7 +243,9 @@ function Test-EndpointActive([string]$InstanceId) {
 foreach ($a in $all) {
     if ($a.Class -ne 'AudioEndpoint') { continue }
     $n = $a.Name
-    $host_ = $null; foreach ($bn in $btHosts.Keys) { if ($n -like "*$bn*") { $host_ = $btHosts[$bn] } }
+    if (-not $n) { continue }
+    # Comparaison littérale : un nom Bluetooth contenant [ ] * ? ne doit pas servir de motif
+    $host_ = $null; foreach ($bn in $btHosts.Keys) { if ($n.IndexOf($bn, [StringComparison]::OrdinalIgnoreCase) -ge 0) { $host_ = $btHosts[$bn] } }
     # Audio d'un appareil USB (manette, casque USB…) : rattaché à cet appareil, jamais compté comme jack du PC
     $node = if ($a.Parent) { $byId[$a.Parent.ToUpper()] }
     for ($i = 0; $i -lt 4 -and $node -and -not $host_; $i++) {

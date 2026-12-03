@@ -39,6 +39,12 @@ GLYPHS['wireless-display'] = GLYPHS.wireless;
 GLYPHS['ethernet-usb'] = GLYPHS.ethernet;
 const icon = (n, cls = '') => `<svg viewBox="0 0 24 24" class="${cls}" aria-hidden="true">${ICONS[n] || ICONS.usb}</svg>`;
 const glyph = t => `<svg viewBox="0 0 34 22" aria-hidden="true">${GLYPHS[t] || GLYPHS.video}</svg>`;
+// Tuile d'un type d'appareil, selon le pack d'icônes choisi (ou imposé, pour les aperçus)
+function catTile(category, pack = style.icons) {
+  const c = Style.CATEGORY_COLORS[category] ? category : 'usb';
+  const inner = pack === 'emoji' ? `<span class="emo">${Style.EMOJI[c]}</span>` : icon(c);
+  return `<span class="tile" style="--cat:${Style.CATEGORY_COLORS[c]}">${inner}</span>`;
+}
 
 const ORDER = ['storage', 'display', 'keyboard', 'mouse', 'gamepad', 'audio', 'camera', 'phone', 'network', 'printer', 'power', 'usb'];
 
@@ -49,8 +55,9 @@ const state = { snap: null, history: [], q: '', open: new Set(), fresh: new Set(
 let L = I18N.create(I18N.resolve('auto', navigator.language));   // textes de la langue courante
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const time = iso => new Date(iso).toLocaleTimeString(L.locale, { hour: '2-digit', minute: '2-digit' });
-const portOf = d => state.snap?.ports.find(p => p.id === d.portRef) || (d.portType ? { type: d.portType } : null);
-const portName = d => L.portLabel(portOf(d)) || L.connLabel(d.connection);
+const HISTORY_MAX = 500;   // même limite que le journal enregistré par le moteur
+const portOf = (d, ports = state.snap?.ports) => ports?.find(p => p.id === d.portRef) || (d.portType ? { type: d.portType } : null);
+const portName = (d, ports) => L.portLabel(portOf(d, ports)) || L.connLabel(d.connection);
 
 function matches(d) {
   if (!state.q) return true;
@@ -68,6 +75,7 @@ function applyLang() {
   $('#langBtn').textContent = L.lang.toUpperCase();
   applyTheme();
   render(); renderHistory();
+  if (panel.open) renderPanel();
 }
 
 // ------------------------------------------------------------------ rendu
@@ -141,7 +149,7 @@ function row(d) {
   return `
   <div class="dev ${state.fresh.has(d.id) ? 'is-new' : ''}" id="dev-${esc(d.id)}" data-id="${esc(d.id)}" aria-expanded="${state.open.has(d.id)}">
     <button class="dev-main" type="button" aria-label="${esc(L.t('dev.details', { name }))}">
-      <span class="tile">${icon(d.category)}</span>
+      ${catTile(d.category)}
       <span class="name"><b>${esc(name)}</b><span>${esc(sub)}</span></span>
       <span class="facts">${facts.join('')}</span>
       ${icon('chevron', 'chev')}
@@ -231,8 +239,8 @@ function renderHistory() {
     // Les anciens événements (version 1.0) ont une prise déjà sous forme de texte
     const port = typeof e.port === 'string' ? e.port : L.portLabel(e.port) || L.connLabel(e.connection);
     return `<li class="${e.type}"><i class="dot"></i>
-      <span><b>${esc(L.deviceName(e))}</b><span>${L.t('ev.' + e.type)}${port ? ' · ' + esc(port) : ''}</span></span>
-      <time datetime="${e.time}">${time(e.time)}</time></li>`;
+      <span><b>${esc(L.deviceName(e))}</b><span>${esc(L.t('ev.' + e.type))}${port ? ' · ' + esc(port) : ''}</span></span>
+      <time datetime="${esc(e.time)}">${esc(time(e.time))}</time></li>`;
   }).join('');
 }
 
@@ -240,7 +248,7 @@ function renderHistory() {
 function toast(title, body, category = 'usb') {
   const el = document.createElement('div');
   el.className = 'toast';
-  el.innerHTML = `<span class="tile">${icon(category)}</span><div><b>${esc(title)}</b><span>${esc(body)}</span></div>`;
+  el.innerHTML = `${catTile(category)}<div><b>${esc(title)}</b><span>${esc(body)}</span></div>`;
   $('#toasts').append(el);
   setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 260); }, 4000);
 }
@@ -258,21 +266,21 @@ async function load() {
     // Laisse la fenêtre s'ajuster à la hauteur réelle du contenu (premier lancement)
     requestAnimationFrame(() => api.reportContentHeight(Math.ceil(document.querySelector('.page').getBoundingClientRect().bottom)));
   } catch (e) {
-    $('#devices').innerHTML = `<div class="empty"><b>${L.t('dev.error')}</b>${esc(e.message)}</div>`;
+    $('#devices').innerHTML = `<div class="empty"><b>${L.t('dev.error')}</b>${esc(L.error(e))}</div>`;
   }
 }
 
 async function refresh() {
   const btn = $('#refreshBtn');
   btn.classList.add('spin');
-  try { await api.refresh(); } catch (e) { toast(L.t('dev.error'), e.message); }
+  try { await api.refresh(); } catch (e) { toast(L.t('dev.error'), L.error(e)); }
   finally { btn.classList.remove('spin'); }
 }
 
 api.onSnapshot(({ snapshot, events }) => {
   state.snap = snapshot;
   if (events.length) {
-    state.history = events.concat(state.history);
+    state.history = events.concat(state.history).slice(0, HISTORY_MAX);
     events.forEach(e => { if (e.type === 'added') state.fresh.add(e.id); });
     if (!document.hidden) {
       for (const e of events.slice(0, 4)) {
@@ -288,14 +296,18 @@ api.onSnapshot(({ snapshot, events }) => {
 document.addEventListener('visibilitychange', () => { if (!document.hidden && state.dirty) render(); });
 
 // ------------------------------------------------------------------ exports
-const sorted = () => state.snap.devices.slice().sort((a, b) => ORDER.indexOf(a.category) - ORDER.indexOf(b.category) || L.deviceName(a).localeCompare(L.deviceName(b), L.locale));
+const sorted = s => s.devices.slice().sort((a, b) => ORDER.indexOf(a.category) - ORDER.indexOf(b.category) || L.deviceName(a).localeCompare(L.deviceName(b), L.locale));
+// Exports anonymes (réglage mémorisé) : nom du PC, numéros de série, adresses et noms Bluetooth retirés
+let anonymous = false; try { anonymous = localStorage.getItem('primaports.anonymize') === '1'; } catch {}
+const exportSnapshot = () => anonymous ? Privacy.anonymize(state.snap, d => `${L.category(d.category)} Bluetooth`) : state.snap;
+function syncAnonymize() { document.querySelector('[data-anonymize]').setAttribute('aria-checked', String(anonymous)); }
 async function download(name, text) {
   const ext = name.split('.').pop();
   const saved = await api.saveFile(name, text, [{ name: L.t('export.filter.' + ext), extensions: [ext] }]);
   if (saved) toast(L.t('ev.exported'), saved.split('\\').pop(), 'storage');
 }
-function report() {
-  const s = state.snap, p = s.power || {}, t = L.t, num = L.num;
+function report(s) {
+  const p = s.power || {}, t = L.t, num = L.num;
   const lines = [t('export.report', { name: s.computer.name }), `${s.computer.maker} ${s.computer.model}`,
     t('export.generated', { date: new Date(s.generatedAt).toLocaleString(L.locale) }), '', t('export.ports')];
   const byId = new Map(s.devices.map(d => [d.id, d]));
@@ -304,8 +316,8 @@ function report() {
     lines.push(`  • ${L.portLabel(port)} (${L.portStandard(port)}) : ${d ? L.deviceName(d) : t('export.free')}`);
   }
   lines.push('', t('export.devices'));
-  for (const d of sorted()) {
-    const extra = [portName(d), d.speedMbps && L.rate(d.speedMbps), d.watts != null && `${num(d.watts)} W`, d.battery != null && `${d.battery} %`].filter(Boolean);
+  for (const d of sorted(s)) {
+    const extra = [portName(d, s.ports), d.speedMbps && L.rate(d.speedMbps), d.watts != null && `${num(d.watts)} W`, d.battery != null && `${d.battery} %`].filter(Boolean);
     lines.push(`  • ${L.deviceName(d)} — ${extra.join(' — ')}`);
   }
   lines.push('', t('export.power'), `  • ${p.onAC ? t('power.onAC') : t('power.onBattery')}, ${t('export.batteryAt', { p: p.batteryPercent ?? '?' })}`);
@@ -315,14 +327,15 @@ function report() {
   return lines.join('\r\n');
 }
 function exportAs(kind) {
-  const s = state.snap, stamp = new Date(s.generatedAt).toISOString().slice(0, 16).replace(/[T:]/g, '-');
-  const base = `primaports-${s.computer.name}-${stamp}`;
+  const s = exportSnapshot(), stamp = new Date(s.generatedAt).toISOString().slice(0, 16).replace(/[T:]/g, '-');
+  const base = `primaports-${s.computer.name}-${stamp}`.replace(/[\\/:*?"<>|\s]+/g, '-');
   if (kind === 'json') return download(base + '.json', JSON.stringify(s, null, 2));
-  if (kind === 'txt') return download(base + '.txt', report());
-  if (kind === 'copy') return navigator.clipboard.writeText(report()).then(() => toast(L.t('ev.copied'), L.t('ev.clipboard')));
-  const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  if (kind === 'txt') return download(base + '.txt', report(s));
+  if (kind === 'copy') return navigator.clipboard.writeText(report(s)).then(() => toast(L.t('ev.copied'), L.t('ev.clipboard')));
+  // Une cellule qui commence par = + - @ serait exécutée comme formule par Excel : on la neutralise
+  const q = v => `"${String(v ?? '').replace(/^[=+\-@\t\r]/, "'$&").replace(/"/g, '""')}"`;
   const csv = [L.t('export.cols').map(q).join(';'),
-    ...sorted().map(d => [L.deviceName(d), L.category(d.category), d.vendor, portName(d), d.speedMbps ? L.rate(d.speedMbps) : '',
+    ...sorted(s).map(d => [L.deviceName(d), L.category(d.category), d.vendor, portName(d, s.ports), d.speedMbps ? L.rate(d.speedMbps) : '',
       d.watts != null ? L.num(d.watts) : '', d.battery ?? '', d.id].map(q).join(';'))].join('\r\n');
   download(base + '.csv', '﻿' + csv);
 }
@@ -355,6 +368,13 @@ document.addEventListener('click', e => {
   }
   if (e.target.closest('[data-edit-charger]')) { editCharger(); return; }
   if (e.target.closest('[data-cancel-charger]')) { state.editingCharger = false; renderPower(state.snap.power); return; }
+  if (e.target.closest('[data-customize]')) { openPanel(); return; }
+  if (e.target.closest('[data-anonymize]')) {
+    anonymous = !anonymous;
+    try { localStorage.setItem('primaports.anonymize', anonymous ? '1' : '0'); } catch {}
+    syncAnonymize();
+    return;
+  }
   if (e.target.closest('[data-login-item]')) {
     api.setOpenAtLogin(!state.openAtLogin).then(on => { state.openAtLogin = on; syncLoginItem(); });
     return;
@@ -386,24 +406,178 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') { closeMenu(); if (document.activeElement === $('#q')) { $('#q').value = ''; state.q = ''; renderDevices(state.snap); } }
 });
 
-// ------------------------------------------------------------------ thème
-let theme = null; try { theme = localStorage.getItem('primaports.theme'); } catch {}
-function applyTheme() {
-  if (theme) document.documentElement.dataset.theme = theme; else delete document.documentElement.dataset.theme;
-  const dark = theme ? theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+// ------------------------------------------------------------------ apparence (thème, couleurs, packs)
+// Réglages mémorisés dans ce PC ; l'ancien réglage clair / sombre (v1.1) est repris
+const STYLE_KEY = 'primaports.style';
+let style = Style.normalize(null);
+try {
+  const saved = JSON.parse(localStorage.getItem(STYLE_KEY) || 'null');
+  const legacy = localStorage.getItem('primaports.theme');
+  style = Style.normalize(saved || (legacy ? { mode: legacy } : null));
+} catch {}
+const darkMQ = matchMedia('(prefers-color-scheme: dark)');
+const isDark = (mode = style.mode) => mode === 'auto' ? darkMQ.matches : mode === 'dark';
+const DEFAULT_ICON = 'classic|#16a35a';
+let lastIcon = DEFAULT_ICON;
+
+function saveStyle() { try { localStorage.setItem(STYLE_KEY, JSON.stringify(style)); } catch {} }
+
+function applyStyle() {
+  const root = document.documentElement, dark = isDark();
+  const vars = Style.vars(style, dark);
+  for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
+  root.style.colorScheme = dark ? 'dark' : 'light';
+  root.dataset.theme = dark ? 'dark' : 'light';
+  root.dataset.icons = style.icons;
+  root.dataset.density = style.density;
+  $('#brandMark').innerHTML = Style.logo(style.logo, { ink: 'var(--ink)', bg: 'var(--bg)', accent: 'var(--led)' }).replace('<svg ', '<svg class="mark" ');
   const btn = $('#themeBtn');
   btn.innerHTML = icon(dark ? 'sun' : 'moon');
   btn.title = L.t(dark ? 'bar.themeLight' : 'bar.themeDark');
   btn.setAttribute('aria-label', btn.title);
-  api.setTheme(dark);   // accorde la barre de titre Windows au thème
+  // Barre de titre Windows accordée au fond choisi
+  api.setTheme({ dark, bg: vars['--bg'], ink: vars['--ink'] });
+  updateAppIcon();
 }
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (!theme) applyTheme(); });
-$('#themeBtn').addEventListener('click', () => {
-  const dark = theme ? theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-  theme = dark ? 'light' : 'dark';
-  try { localStorage.setItem('primaports.theme', theme); } catch {}
-  applyTheme();
+const applyTheme = applyStyle;   // appelé par applyLang()
+
+function setStyle(patch) {
+  const before = style.icons;
+  style = Style.normalize({ ...style, ...patch });
+  saveStyle();
+  applyStyle();
+  if (style.icons !== before) { render(); renderHistory(); }
+  syncPanel();
+}
+
+// Icône de la zone de notification et de la barre des tâches : le logo choisi, dessiné en PNG.
+// Couleurs fixes (fond sombre, prise claire) pour rester visible quelle que soit la couleur de la barre des tâches.
+function updateAppIcon() {
+  const accent = style.accent === 'custom' ? Style.readable(style.custom, '#ffffff') : Style.ACCENTS[style.accent][0];
+  const key = `${style.logo}|${accent}`;
+  if (key === lastIcon) return;
+  lastIcon = key;
+  const svg = Style.logo(style.logo, { ink: '#16181d', bg: '#f5f5f2', accent }, true);
+  const png = size => new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = c.height = size;
+      c.getContext('2d').drawImage(img, 0, 0, size, size);
+      resolve(c.toDataURL('image/png'));
+    };
+    img.onerror = reject;
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  });
+  // Logo d'origine : on remet les icônes fournies avec l'application (dessinées pour les petites tailles)
+  if (key === DEFAULT_ICON) { api.setAppIcon(null).catch(() => {}); return; }
+  Promise.all([png(16), png(32), png(256)])
+    .then(([s16, s32, s256]) => { if (lastIcon === key) return api.setAppIcon({ s16, s32, s256 }); })
+    .catch(() => {});
+}
+
+darkMQ.addEventListener('change', () => { if (style.mode === 'auto') { applyStyle(); syncPanel(); } });
+$('#themeBtn').addEventListener('click', () => setStyle({ mode: isDark() ? 'light' : 'dark' }));
+
+// ------------------------------------------------------------------ panneau « Personnaliser »
+const panel = $('#stylePanel');
+const SAMPLE = ['storage', 'display', 'mouse', 'audio'];
+const choice = (group, value, inner, cls = 'opt') =>
+  `<button type="button" class="${cls}" role="radio" data-set="${group}" data-value="${value}" aria-checked="false">${inner}</button>`;
+const label = (group, id) => `<b>${esc(L.t(`style.${group}.${id}`))}</b>`;
+const desc = (group, id) => `<small>${esc(L.t(`style.${group}.${id}.d`))}</small>`;
+const mini = () => '<span class="mini" aria-hidden="true"><i></i><i></i></span>';
+const segment = group => `<div class="seg" role="radiogroup" aria-label="${esc(L.t('style.' + group))}">${
+  Style.OPTIONS[group].map(v => choice(group, v, esc(L.t(`style.${group}.${v}`)), '')).join('')}</div>`;
+
+function renderPanel() {
+  const t = L.t;
+  panel.innerHTML = `
+    <div class="sp-head">
+      <div><h2 id="spTitle">${esc(t('style.title'))}</h2><p id="spPreset"></p></div>
+      <button class="icon-btn" type="button" data-close-panel aria-label="${esc(t('style.close'))}" title="${esc(t('style.close'))}">
+        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="sp-body">
+      <section class="sp-section"><h3>${esc(t('style.presets'))}</h3>
+        <div class="sp-grid" role="radiogroup" aria-label="${esc(t('style.presets'))}">${Object.keys(Style.PRESETS).map(id =>
+          `<button type="button" class="opt" role="radio" data-preset="${id}" aria-checked="false">${mini()}${label('preset', id)}${desc('preset', id)}</button>`).join('')}</div>
+      </section>
+      <section class="sp-section"><h3>${esc(t('style.mode'))}</h3>${segment('mode')}</section>
+      <section class="sp-section"><h3>${esc(t('style.accent'))}</h3>
+        <div class="sp-row" role="radiogroup" aria-label="${esc(t('style.accent'))}">${Object.keys(Style.ACCENTS).map(id =>
+          choice('accent', id, '', 'swatch').replace('<button ', `<button title="${esc(t('style.accent.' + id))}" aria-label="${esc(t('style.accent.' + id))}" `)).join('')}
+          <label class="swatch custom" role="radio" data-set="accent" data-value="custom" aria-checked="false" title="${esc(t('style.accent.custom'))}">
+            <input type="color" aria-label="${esc(t('style.accent.custom'))}"></label>
+        </div>
+      </section>
+      <section class="sp-section"><h3>${esc(t('style.ambiance'))}</h3>
+        <div class="sp-grid" role="radiogroup" aria-label="${esc(t('style.ambiance'))}">${Style.OPTIONS.ambiance.map(id =>
+          choice('ambiance', id, mini() + label('ambiance', id) + desc('ambiance', id))).join('')}</div>
+      </section>
+      <section class="sp-section"><h3>${esc(t('style.icons'))}</h3>
+        <div class="sp-grid" role="radiogroup" aria-label="${esc(t('style.icons'))}">${Style.OPTIONS.icons.map(id =>
+          choice('icons', id, `<span class="icons-prev">${SAMPLE.map(c => catTile(c, id)).join('')}</span>${label('icons', id)}${desc('icons', id)}`)
+            .replace('class="opt"', `class="opt" data-pack="${id}"`)).join('')}</div>
+      </section>
+      <section class="sp-section"><h3>${esc(t('style.logo'))}</h3>
+        <div class="sp-grid" role="radiogroup" aria-label="${esc(t('style.logo'))}">${Style.OPTIONS.logo.map(id =>
+          choice('logo', id, `<span class="logo-prev">${Style.logo(id, { ink: 'var(--ink)', bg: 'var(--card)', accent: 'var(--led)' })}${
+            Style.logo(id, { ink: 'var(--ink)', bg: 'var(--card)', accent: 'var(--led)' }).replace('<svg ', '<svg class="sm" ')}</span>${label('logo', id)}`)).join('')}</div>
+        <p class="muted">${esc(t('style.logo.hint'))}</p>
+      </section>
+      <section class="sp-section"><h3>${esc(t('style.shape'))}</h3>
+        <div class="sp-cols">
+          <div class="sp-field"><span>${esc(t('style.corners'))}</span>${segment('corners')}</div>
+          <div class="sp-field"><span>${esc(t('style.density'))}</span>${segment('density')}</div>
+          <div class="sp-field"><span>${esc(t('style.font'))}</span>${segment('font')}</div>
+        </div>
+      </section>
+    </div>
+    <div class="sp-foot">
+      <button class="link" type="button" data-reset-style>${esc(t('style.reset'))}</button>
+      <button class="link accent" type="button" data-close-panel>${esc(t('style.done'))}</button>
+    </div>`;
+  panel.querySelector('input[type="color"]').addEventListener('input', e => setStyle({ accent: 'custom', custom: e.target.value }));
+  syncPanel();
+}
+
+// Met à jour les choix cochés et les aperçus sans reconstruire le panneau (le focus clavier reste en place)
+function syncPanel() {
+  if (!panel.open) return;
+  for (const el of panel.querySelectorAll('[data-set]')) el.setAttribute('aria-checked', String(style[el.dataset.set] === el.dataset.value));
+  for (const [id, c] of Object.entries(Style.ACCENTS)) panel.querySelector(`[data-set="accent"][data-value="${id}"]`).style.setProperty('--c', c[isDark() ? 1 : 0]);
+  const custom = panel.querySelector('.swatch.custom');
+  custom.style.setProperty('--c', style.custom);
+  custom.querySelector('input').value = style.custom;
+  const current = Style.presetOf(style);
+  for (const el of panel.querySelectorAll('[data-preset]')) {
+    const p = Style.PRESETS[el.dataset.preset];
+    el.setAttribute('aria-checked', String(current === el.dataset.preset));
+    preview(el.querySelector('.mini'), Style.vars(p, isDark(p.mode)));
+  }
+  for (const el of panel.querySelectorAll('[data-set="ambiance"]')) preview(el.querySelector('.mini'), Style.vars({ ...style, ambiance: el.dataset.value }, isDark()));
+  for (const el of panel.querySelectorAll('[data-set="font"]')) el.style.fontFamily = Style.vars({ ...style, font: el.dataset.value }, false)['--font'];
+  $('#spPreset').textContent = current ? `${L.t('style.preset.' + current)} · ${L.t('style.preset.' + current + '.d')}` : L.t('style.customized');
+}
+function preview(el, v) {
+  el.style.setProperty('--p-bg', v['--bg']);
+  el.style.setProperty('--p-card', v['--card']);
+  el.style.setProperty('--p-line', v['--line-2']);
+  el.style.setProperty('--p-accent', v['--led']);
+}
+
+function openPanel() { closeMenu(); renderPanel(); panel.showModal(); syncPanel(); }
+
+panel.addEventListener('click', e => {
+  if (e.target === panel || e.target.closest('[data-close-panel]')) { panel.close(); return; }   // clic hors du panneau
+  if (e.target.closest('[data-reset-style]')) { setStyle({ ...Style.DEFAULT }); return; }
+  const preset = e.target.closest('[data-preset]');
+  if (preset) { setStyle(Style.PRESETS[preset.dataset.preset]); return; }
+  const opt = e.target.closest('[data-set]');
+  if (opt && !(opt.dataset.value === 'custom' && e.target.matches('input'))) setStyle({ [opt.dataset.set]: opt.dataset.value });
 });
 
+syncAnonymize();
 applyLang();
 load();
