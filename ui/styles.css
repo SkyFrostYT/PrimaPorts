@@ -129,6 +129,10 @@ kbd { font: 11px var(--mono); color: var(--muted); border: 1px solid var(--line-
 .devices { display: grid; }
 .dev { border-top: 1px solid var(--line); }
 .dev:first-child { border-top: 0; }
+/* Appareil branché sur une station d'accueil (ou un écran) : en retrait, sous elle */
+.dev.in-dock { margin-left: 26px; border-top-style: dashed; }
+.dev.in-dock .dev-main { grid-template-columns: 34px minmax(0, 1fr) auto 18px; padding-block: 8px; }
+.dev.in-dock .tile { width: 34px; height: 34px; }
 .dev-main { width: 100%; display: grid; grid-template-columns: 40px minmax(0, 1fr) auto 18px; align-items: center; gap: 14px; padding: 12px 4px; border: 0; background: none; text-align: left; border-radius: calc(10px * var(--rk)); }
 .dev-main:hover { background: var(--sunk); }
 .tile { width: 40px; height: 40px; border-radius: calc(11px * var(--rk)); display: grid; place-items: center; background: var(--sunk); color: var(--ink-2); }

@@ -208,9 +208,12 @@ fn notify_events(app: &AppHandle, shared: &SharedState, s: &Snapshot, events: &[
         }
         let advice: Vec<&Advice> = if p.advice && p.notify_advice { s.advice.iter().filter(|a| !p.dismissed.contains(&a.key)).collect() } else { vec![] };
         let text = shared.text.lock().unwrap();
+        // Station d'accueil branchée ou débranchée : une seule notification, pas une par appareil qu'elle porte
+        let docks: Vec<(&str, &str)> = events.iter().filter(|e| e["category"] == "dock").filter_map(|e| Some((e["id"].as_str()?, e["type"].as_str()?))).collect();
         events
             .iter()
             .filter(|ev| !p.muted.iter().any(|m| ev["id"].as_str() == Some(m)))
+            .filter(|ev| !docks.iter().any(|(id, kind)| ev["dock"].as_str() == Some(id) && ev["type"].as_str() == Some(kind)))
             .take(3)
             .filter_map(|ev| {
                 let id = ev["id"].as_str().unwrap_or("");

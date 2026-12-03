@@ -14,6 +14,7 @@ const ICONS = {
   network: '<path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r=".8"/>',
   printer: '<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/>',
   power: '<path d="M9 2v5M15 2v5M6 7h12v4a6 6 0 0 1-12 0z"/><path d="M12 17v5"/>',
+  dock: '<rect x="2.5" y="9" width="19" height="9" rx="2"/><path d="M6 13.5h3M11 13.5h3M17 13h.01"/><path d="M8 9V5.5h8V9"/>',
   usb: '<path d="M12 2v14"/><path d="m9 5 3-3 3 3"/><path d="M12 13 7 10V7.5M12 11l5-2V6.5"/><circle cx="12" cy="18.5" r="2.5"/>',
   chevron: '<path d="m9 6 6 6-6 6"/>',
   battery: '<rect x="2" y="7" width="17" height="10" rx="2"/><path d="M22 11v2"/>',
@@ -39,6 +40,7 @@ const GLYPHS = {
   ethernet: '<rect x="8" y="3" width="18" height="15" rx="2"/><path d="M13 18v2h8v-2M12.5 7v3M15.5 7v3M18.5 7v3M21.5 7v3"/>',
   power: '<path d="M14 2v5M20 2v5M10.5 7h13v4a6.5 6.5 0 0 1-13 0z"/><path d="M17 17.5V21"/>',
   bluetooth: '<path d="m12 6.5 10 9-5 4.5V2l5 4.5-10 9"/>',
+  thunderbolt: '<rect x="4" y="6" width="26" height="10" rx="5"/><path d="m18 7.5-3.2 3.7h4.4L16 14.5"/>',
 };
 GLYPHS.vga = GLYPHS.dvi;
 GLYPHS['wireless-display'] = GLYPHS.wireless;
@@ -54,7 +56,7 @@ function catTile(category, pack = style.icons) {
   return `<span class="tile" style="--cat:${Style.CATEGORY_COLORS[c]}">${inner}</span>`;
 }
 
-const ORDER = ['storage', 'display', 'keyboard', 'mouse', 'gamepad', 'audio', 'camera', 'phone', 'network', 'printer', 'power', 'usb'];
+const ORDER = ['dock', 'storage', 'display', 'keyboard', 'mouse', 'gamepad', 'audio', 'camera', 'phone', 'network', 'printer', 'power', 'usb'];
 
 // ------------------------------------------------------------------ état
 const api = window.primaports;
@@ -86,7 +88,7 @@ const adviceText = (a, s = state.snap) => L.advice(a, s, id => { const side = si
 
 function matches(d) {
   if (!state.q) return true;
-  const hay = [L.deviceName(d), d.vendor, portName(d), L.category(d.category), ...L.infoRows(d, state.snap.ports).map(r => r[1])].join(' ').toLowerCase();
+  const hay = [L.deviceName(d), d.vendor, portName(d), L.category(d.category), ...L.infoRows(d, state.snap.ports, state.snap.devices).map(r => r[1])].join(' ').toLowerCase();
   return state.q.split(/\s+/).every(w => hay.includes(w));
 }
 
@@ -155,11 +157,12 @@ function renderSockets(s) {
     return { type: p.type, label: L.portLabel(p), sub, device, who, warn: portWarns(p.id, s) };
   });
   for (const d of s.devices) {
-    if (!d.portType || d.portRef || d.portType === 'bluetooth') continue;
+    if (!d.portType || d.portRef || d.dock || d.portType === 'bluetooth') continue;
     const sub = {
       power: d.watts ? L.t('ports.toBattery', { w: L.num(d.watts) }) : L.t('ports.ac'),
       jack: L.t('ports.analog'),
       ethernet: d.speedMbps ? L.rate(d.speedMbps) : L.t('ports.wired'),
+      thunderbolt: L.t('cat.dock'),
     }[d.portType] || L.t('ports.videoOut');
     tiles.push({ type: d.portType, label: L.portLabel({ type: d.portType }), sub, device: d });
   }
@@ -185,7 +188,7 @@ function renderSockets(s) {
 }
 
 function renderDevices(s) {
-  const list = s.devices.filter(matches).sort((a, b) => ORDER.indexOf(a.category) - ORDER.indexOf(b.category) || L.deviceName(a).localeCompare(L.deviceName(b), L.locale));
+  const list = groupByHost(s.devices.filter(matches).sort((a, b) => ORDER.indexOf(a.category) - ORDER.indexOf(b.category) || L.deviceName(a).localeCompare(L.deviceName(b), L.locale)));
   $('#devTitle').textContent = L.t('dev.title', { n: s.devices.length });
   if (!list.length) {
     $('#devices').innerHTML = state.q
@@ -196,25 +199,38 @@ function renderDevices(s) {
   $('#devices').innerHTML = list.map(row).join('');
 }
 
+// Les appareils branchés sur une station d'accueil (ou sur le hub d'un écran) se rangent juste sous elle
+function groupByHost(list) {
+  const shown = new Set(list.map(d => d.id)), inside = new Map(), top = [];
+  for (const d of list) {
+    if (d.dock && d.dock !== d.id && shown.has(d.dock)) {
+      if (!inside.has(d.dock)) inside.set(d.dock, []);
+      inside.get(d.dock).push(d);
+    } else top.push(d);
+  }
+  return top.flatMap(d => [d, ...(inside.get(d.id) || [])]);
+}
+
 function row(d) {
   const name = L.deviceName(d);
   const tip = adviceForDevice(d.id);
   const tipText = tip ? adviceText(tip).text : '';
-  const facts = [`<span class="chip port">${glyph(d.portType || 'video')}${esc(portName(d))}</span>`];
+  const facts = [`<span class="chip port">${glyph(d.portType || (d.connection === 'usb' ? 'usb-a' : 'video'))}${esc(portName(d))}</span>`];
   if (d.speedMbps && d.category !== 'network') {
     facts.push(tip?.kind === 'speed'
       ? `<span class="chip soft warn" title="${esc(tipText)}">${icon('warn')}${esc(L.rate(d.speedMbps))}</span>`
       : `<span class="chip soft">${esc(L.rate(d.speedMbps))}</span>`);
   }
   if (d.watts != null && d.category !== 'power') facts.push(`<span class="chip soft ${tip?.kind === 'power' ? 'warn' : ''}" title="${esc(tip?.kind === 'power' ? tipText : L.t('dev.maxPower'))}">${L.num(d.watts)} W</span>`);
+  if (d.category === 'dock') facts.push(`<span class="chip soft">${esc(dockSummary(d))}</span>`);
   if (d.battery != null) facts.push(`<span class="chip soft" title="${esc(L.t('dev.battery'))}">${icon('battery')}${d.battery} %</span>`);
   if (isMuted(d.id)) facts.push(`<span class="chip soft" title="${esc(L.t('dev.muted'))}" aria-label="${esc(L.t('dev.muted'))}">${icon('bellOff')}</span>`);
   // Surnom : le nom d'origine passe en sous-titre
   const sub = [d.alias ? L.originalName(d) : d.vendor, L.category(d.category)].filter(Boolean).join(' · ');
-  const rows = L.infoRows(d, state.snap.ports);
+  const rows = L.infoRows(d, state.snap.ports, state.snap.devices);
   if (tip) rows.splice(1, 0, [L.t('info.advice'), tipText, false, 'warn']);
   return `
-  <div class="dev ${state.fresh.has(d.id) ? 'is-new' : ''}" id="dev-${esc(d.id)}" data-id="${esc(d.id)}" aria-expanded="${state.open.has(d.id)}">
+  <div class="dev ${state.fresh.has(d.id) ? 'is-new' : ''} ${d.dock && state.snap.devices.some(x => x.id === d.dock) ? 'in-dock' : ''}" id="dev-${esc(d.id)}" data-id="${esc(d.id)}" aria-expanded="${state.open.has(d.id)}">
     <button class="dev-main" type="button" aria-label="${esc(L.t('dev.details', { name }))}">
       ${catTile(d.category)}
       <span class="name"><b>${esc(name)}</b><span>${esc(sub)}</span></span>
@@ -225,6 +241,16 @@ function row(d) {
       ${rows.map(([k, v, mono, cls]) => `<div class="${cls || ''}"><dt>${esc(k)}</dt><dd${mono ? ' class="mono"' : ''}>${esc(v)}</dd></div>`).join('')}
     </dl>${actions(d)}</div>
   </div>`;
+}
+
+// Station d'accueil : « 2 écrans · 3 appareils »
+function dockSummary(d) {
+  const inside = state.snap.devices.filter(x => x.dock === d.id);
+  const screens = inside.filter(x => x.category === 'display').length, others = inside.length - screens;
+  const parts = [];
+  if (screens) parts.push(L.t(screens > 1 ? 'dock.displaysMany' : 'dock.displays', { n: screens }));
+  if (others) parts.push(L.t(others > 1 ? 'dock.devicesMany' : 'dock.devices', { n: others }));
+  return parts.join(' · ') || L.t('dock.empty');
 }
 
 // Actions d'un appareil : renommer, couper ses notifications, éjecter (disques USB)
@@ -384,7 +410,9 @@ api.onSnapshot(({ snapshot, events }) => {
     events.forEach(e => { if (e.type === 'added') state.fresh.add(e.id); });
     if (!document.hidden) {
       // Appareils silencieux : ni notification ni bulle ; un conseil s'ajoute au branchement
-      for (const e of events.filter(x => !isMuted(x.id)).slice(0, 4)) {
+      const docks = events.filter(x => x.category === 'dock');
+      const inDock = e => docks.some(k => k.id === e.dock && k.type === e.type);
+      for (const e of events.filter(x => !isMuted(x.id) && !inDock(x)).slice(0, 4)) {
         const port = L.portLabel(e.port) || L.connLabel(e.connection);
         const tip = e.type === 'added' && adviceForDevice(e.id, snapshot);
         toast(nameOf(e), `${L.t('ev.' + e.type)}${port ? ' · ' + port : ''}${tip ? ' · ' + adviceText(tip, snapshot).title : ''}`, e.category, !!tip);
@@ -896,6 +924,7 @@ function shortLabel(type, p = {}) {
     case 'jack': return L.t('map.short.jack');
     case 'ethernet': case 'ethernet-usb': return L.t('map.short.ethernet');
     case 'power': return L.t('map.short.power');
+    case 'thunderbolt': return 'TB';
     default: return L.t('map.short.video');
   }
 }
@@ -910,7 +939,7 @@ function mapSlots(s) {
     slots.set(p.id, { key: p.id, type: p.type, short: shortLabel(p.type, p), label: L.portLabel(p), who, device, used: !!(device || p.link), warn: portWarns(p.id, s) });
   }
   for (const d of s.devices) {
-    if (!d.portType || d.portRef || d.portType === 'bluetooth' || d.portType === 'usb-display') continue;
+    if (!d.portType || d.portRef || d.dock || d.portType === 'bluetooth' || d.portType === 'usb-display') continue;
     const key = 'type:' + d.portType;
     if (!slots.has(key)) slots.set(key, { key, type: d.portType, short: shortLabel(d.portType), label: L.portLabel({ type: d.portType }), who: L.deviceName(d), device: d, used: true });
   }

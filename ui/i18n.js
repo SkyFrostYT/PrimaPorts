@@ -83,6 +83,13 @@
       'cat.camera': 'Caméra', 'cat.phone': 'Téléphone', 'cat.network': 'Réseau', 'cat.printer': 'Imprimante', 'cat.power': 'Alimentation',
       'cat.usb': 'Périphérique',
       'name.charger': 'Chargeur secteur',
+      'name.dock': 'Station d’accueil USB‑C', 'name.dockUsb': 'Station d’accueil USB', 'name.dockTb': 'Station d’accueil Thunderbolt',
+      'name.adapter': 'Adaptateur multiport USB‑C', 'cat.dock': 'Station d’accueil', 'port.thunderbolt': 'Thunderbolt',
+      'info.dock': 'Branché sur', 'info.contents': 'Contenu', 'info.controller': 'Contrôleur USB',
+      'info.note.usbc-dock': 'Relié à la station d’accueil (DisplayPort par USB‑C)',
+      'info.note.dock-tb': 'Relié à la station d’accueil Thunderbolt',
+      'dock.displays': '{n} écran', 'dock.displaysMany': '{n} écrans', 'dock.devices': '{n} appareil', 'dock.devicesMany': '{n} appareils',
+      'dock.empty': 'Rien de branché dessus', 'dock.noPort': 'Prise Thunderbolt du PC',
       'port.n': ' n°{n}', 'port.power': "Prise d'alimentation", 'port.jack': 'Jack 3,5 mm', 'port.ethernet': 'Ethernet (RJ45)',
       'port.ethernet-usb': 'Ethernet (USB)', 'port.wireless-display': 'Écran sans fil', 'port.video': 'Vidéo', 'port.ac': 'Secteur',
       'port.upTo': 'jusqu’à {v}', 'port.atLeast': '{v} ou plus',
@@ -124,6 +131,7 @@
       'adv.speed': 'Peut aller plus vite',
       'adv.speed.usb2-port': '{name} fonctionne à {rate} alors qu’il est compatible {cap} : la prise {port} est en USB 2.',
       'adv.speed.hub': '{name} fonctionne à {rate} alors qu’il est compatible {cap} : le hub sur lequel il est branché le ralentit.',
+      'adv.speed.dock': '{name} fonctionne à {rate} alors qu’il est compatible {cap} : la station d’accueil le limite. Une prise USB 3 du PC lui ferait gagner du temps.',
       'adv.speed.cable': '{name} fonctionne à {rate} alors qu’il est compatible {cap} : le câble ou l’adaptateur est sans doute en USB 2.',
       'adv.speed.gen1': '{name} fonctionne à {rate} alors qu’il est compatible {cap} : la prise ou le câble le limitent.',
       'adv.speed.unknown': '{name} fonctionne à {rate} alors qu’il est compatible {cap}.',
@@ -220,6 +228,13 @@
       'cat.camera': 'Camera', 'cat.phone': 'Phone', 'cat.network': 'Network', 'cat.printer': 'Printer', 'cat.power': 'Power',
       'cat.usb': 'Device',
       'name.charger': 'AC charger',
+      'name.dock': 'USB‑C dock', 'name.dockUsb': 'USB dock', 'name.dockTb': 'Thunderbolt dock',
+      'name.adapter': 'USB‑C multiport adapter', 'cat.dock': 'Dock', 'port.thunderbolt': 'Thunderbolt',
+      'info.dock': 'Plugged into', 'info.contents': 'Contents', 'info.controller': 'USB controller',
+      'info.note.usbc-dock': 'Connected through the dock (DisplayPort over USB‑C)',
+      'info.note.dock-tb': 'Connected through the Thunderbolt dock',
+      'dock.displays': '{n} display', 'dock.displaysMany': '{n} displays', 'dock.devices': '{n} device', 'dock.devicesMany': '{n} devices',
+      'dock.empty': 'Nothing plugged in', 'dock.noPort': 'PC Thunderbolt port',
       'port.n': ' #{n}', 'port.power': 'Power input', 'port.jack': '3.5 mm jack', 'port.ethernet': 'Ethernet (RJ45)',
       'port.ethernet-usb': 'Ethernet (USB)', 'port.wireless-display': 'Wireless display', 'port.video': 'Video', 'port.ac': 'Mains power',
       'port.upTo': 'up to {v}', 'port.atLeast': '{v} or more',
@@ -261,6 +276,7 @@
       'adv.speed': 'Could be faster',
       'adv.speed.usb2-port': '{name} runs at {rate} although it supports {cap}: port {port} is USB 2.',
       'adv.speed.hub': '{name} runs at {rate} although it supports {cap}: the hub it is plugged into slows it down.',
+      'adv.speed.dock': '{name} runs at {rate} although it supports {cap}: the dock limits it. A USB 3 port on the PC would make it faster.',
       'adv.speed.cable': '{name} runs at {rate} although it supports {cap}: the cable or adapter is probably USB 2.',
       'adv.speed.gen1': '{name} runs at {rate} although it supports {cap}: the port or the cable limits it.',
       'adv.speed.unknown': '{name} runs at {rate} although it supports {cap}.',
@@ -353,9 +369,16 @@
     const category = c => t('cat.' + c);
 
     // Lignes de détail d'un appareil : [libellé, valeur, police à chasse fixe ?]
-    function infoRows(d, ports) {
+    function infoRows(d, ports, devices) {
       const rows = [];
       if (d.alias) rows.push([t('info.originalName'), originalName(d)]);
+      // Station d'accueil : ce qui est branché dessus ; appareil : la station (ou l'écran) qui le porte
+      if (devices && d.category === 'dock') {
+        const inside = devices.filter(x => x.dock === d.id).map(deviceName);
+        rows.push([t('info.contents'), inside.length ? inside.join(' · ') : t('dock.empty')]);
+      }
+      const host = devices && d.dock ? devices.find(x => x.id === d.dock) : null;
+      if (host) rows.push([t('info.dock'), deviceName(host)]);
       const port = ports && d.portRef ? ports.find(p => p.id === d.portRef) : null;
       if (port) rows.push([t('info.port'), `${portLabel(port)} (${port.display === d.id ? t('ports.dpAlt') : portStandard(port)})`]);
       if (port && port.watts && port.deviceId === d.id && port.display !== d.id) rows.push([t('info.portPower'), `${num(port.watts)} W`]);
@@ -378,6 +401,7 @@
           case 'supply': rows.push([t('info.supply'), t('info.supply.' + v)]); break;
           case 'charge': rows.push([t('info.charge'), v === 'full' ? t('info.charge.full') : `${num(v)} W`]); break;
           case 'audio': audio.push(v); break;
+          case 'via': if (!host) rows.push([t('info.via'), String(v)]); break;   // la station suffit
           default: rows.push([t('info.' + k), String(v), k === 'mac' || k === 'btAddress']);
         }
       }

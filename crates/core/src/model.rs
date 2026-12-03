@@ -28,6 +28,9 @@ pub struct Device {
     pub self_powered: bool,
     /// Alimenté par un hub qui a sa propre alimentation (écran, station)
     pub powered_by_hub: bool,
+    /// Station d'accueil (ou écran à hub intégré) sur laquelle l'appareil est branché : son identifiant
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dock: Option<String>,
     pub battery: Option<i64>,
     pub usage: Option<i64>,
     pub info: Vec<Info>,

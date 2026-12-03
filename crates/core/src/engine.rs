@@ -398,6 +398,9 @@ pub fn diff(prev: &Snapshot, next: &Snapshot) -> Vec<Value> {
         if let Some(a) = &d.alias {
             e["alias"] = json!(a);
         }
+        if let Some(dock) = &d.dock {
+            e["dock"] = json!(dock);
+        }
         e
     };
     let mut out: Vec<Value> = next.devices.iter().filter(|d| !before.contains(d.id.as_str())).map(|d| ev("added", d)).collect();

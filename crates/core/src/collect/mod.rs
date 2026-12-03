@@ -43,6 +43,8 @@ pub struct Node {
     pub problem: i64,
     pub address: i64,
     pub in_local_machine: bool,
+    /// Windows a dit si le périphérique fait partie du PC (propriété absente sur de vieux pilotes)
+    pub local_known: bool,
     pub bt_connected: bool,
     pub bt_cod: i64,
     pub bt_battery: i64,
@@ -65,10 +67,13 @@ pub fn nodes() -> Vec<Node> {
             parent: set.prop_string(&d, &PARENT, &mut buf),
             problem: set.prop_num(&d, &PROBLEM, &mut buf).unwrap_or(0),
             address: set.prop_num(&d, &ADDRESS, &mut buf).unwrap_or(-1),
-            in_local_machine: set.prop_num(&d, &IN_LOCAL_MACHINE, &mut buf).unwrap_or(0) != 0,
             bt_battery: -1,
             ..Default::default()
         };
+        if let Some(v) = set.prop_num(&d, &IN_LOCAL_MACHINE, &mut buf) {
+            n.in_local_machine = v != 0;
+            n.local_known = true;
+        }
         if id.len() >= 3 && id[..3].eq_ignore_ascii_case("BTH") {
             n.bt_connected = set.prop_num(&d, &BT_CONNECTED, &mut buf).unwrap_or(0) != 0;
             n.bt_cod = set.prop_num(&d, &BT_COD, &mut buf).unwrap_or(0);
@@ -130,6 +135,8 @@ struct Attachment {
     connector: Option<usize>,
     hubs: Vec<String>,
     self_hub: bool,
+    /// Contrôleur USB d'une station Thunderbolt qui porte l'appareil
+    dock: Option<String>,
 }
 
 pub struct Collector {
@@ -175,13 +182,22 @@ impl Collector {
 
         // ------------------------------------------------------------ prises USB physiques
         let lanes = usb::read();
+        // Contrôleur USB qui n'appartient pas au PC : celui d'une station Thunderbolt 3, relié en PCI Express.
+        // Ses prises sont celles de la station, pas du PC.
+        let mut ext_root: HashMap<String, String> = HashMap::new();
+        for l in lanes.iter().filter(|l| l.hub_is_root) {
+            let ctrl = node(&l.hub).and_then(|h| h.parent.as_deref()).and_then(node);
+            if let Some(c) = ctrl.filter(|c| c.local_known && !c.in_local_machine) {
+                ext_root.insert(l.hub.to_uppercase(), c.id.clone());
+            }
+        }
         let lane_index: HashMap<String, usize> = lanes.iter().enumerate().map(|(i, l)| (format!("{}|{}", l.hub.to_uppercase(), l.port), i)).collect();
         let mut ports: Vec<Port> = Vec::new();
         let mut port_lanes: Vec<Vec<usize>> = Vec::new();
         let mut lane_port: HashMap<String, usize> = HashMap::new();
         let mut hubs: Vec<&str> = Vec::new();
         for l in &lanes {
-            if l.hub_is_root && l.user_connectable && !hubs.contains(&l.hub.as_str()) {
+            if l.hub_is_root && l.user_connectable && !hubs.contains(&l.hub.as_str()) && !ext_root.contains_key(&l.hub.to_uppercase()) {
                 hubs.push(&l.hub);
             }
         }
@@ -244,13 +260,20 @@ impl Collector {
                         self_hub = true;
                     }
                     if lane.hub_is_root {
+                        let dock = ext_root.get(&parent).cloned();
+                        let mut root = lane.clone();
+                        if dock.is_some() {
+                            root.user_connectable = true; // tout ce qui est branché sur la station est externe
+                            self_hub = true; // et alimenté par elle
+                        }
                         return Some(Attachment {
                             lane: own.unwrap().clone(),
                             node: own_node,
-                            root: lane.clone(),
+                            root,
                             connector: lane_port.get(&format!("{}|{}", parent, lane.port)).copied(),
                             hubs: hub_names,
                             self_hub,
+                            dock,
                         });
                     }
                     if let Some(name) = node(&parent).and_then(|h| h.name.clone()) {
@@ -276,6 +299,9 @@ impl Collector {
             }
             if att.self_hub {
                 d.powered_by_hub = true;
+            }
+            if let Some(c) = &att.dock {
+                d.dock = Some(format!("DOCK:{c}"));
             }
             let l = &att.lane;
             if l.connected {
@@ -545,6 +571,22 @@ impl Collector {
             devices.push(d);
         }
 
+        // ------------------------------------------------------------ stations Thunderbolt 3 (contrôleur USB à part)
+        let mut ext_controllers: Vec<String> = ext_root.values().cloned().collect();
+        ext_controllers.sort();
+        ext_controllers.dedup();
+        for c in &ext_controllers {
+            let mut d = Device::new(format!("DOCK:{c}"), "dock", "", "thunderbolt");
+            d.name_key = Some("dockTb".into());
+            d.port_type = Some("thunderbolt".into());
+            d.self_powered = true;
+            // Fabricant : celui du premier appareil intégré à la station (hub, carte réseau…)
+            let inner = lanes.iter().find(|l| l.connected && ext_root.get(&l.hub.to_uppercase()) == Some(c));
+            d.vendor = inner.and_then(|l| vendor_name(&format!("{:04X}", l.vid))).map(String::from);
+            d.add_info("controller", node(c).and_then(|n| n.name.clone()).unwrap_or_default());
+            devices.push(d);
+        }
+
         // ------------------------------------------------------------ réseau filaire (câble branché)
         for n in system::wired_adapters() {
             let is_usb = n.pnp.len() >= 3 && n.pnp[..3].eq_ignore_ascii_case("USB");
@@ -555,6 +597,8 @@ impl Collector {
             if is_usb {
                 let att = attach(&n.pnp);
                 set_usb_info(&mut d, &att, &mut ports);
+            } else if let (Some(c), 1) = (node(&n.pnp).filter(|c| c.local_known && !c.in_local_machine).and(ext_controllers.first()), ext_controllers.len()) {
+                d.dock = Some(format!("DOCK:{c}")); // carte réseau PCI Express d'une station Thunderbolt
             } else {
                 d.port_type = Some("ethernet".into());
             }
@@ -576,7 +620,10 @@ impl Collector {
                 vendor: vendor_name(&vid).map(String::from).or_else(|| n.and_then(|n| useful_maker(&n.manufacturer))),
                 pid: format!("{:04X}", l.pid),
                 hub: l.is_hub,
-                billboard: lname.as_deref().is_some_and(|x| contains_any(x, &["billboard"])),
+                // Billboard branché directement (écran USB‑C) ou derrière le hub d'une station d'accueil
+                billboard: n.is_some_and(|&n| std::iter::once(n).chain(descendants(n)).any(|k| {
+                    k.bus_desc.as_deref().or(k.name.as_deref()).is_some_and(|x| contains_any(x, &["billboard"]))
+                })),
                 name: lname,
                 self_powered: l.self_powered,
                 milliamps: (l.max_power_ma >= 0).then_some(l.max_power_ma),
@@ -636,6 +683,7 @@ impl Collector {
                     "usb3": l.usb3, "companion": l.companion, "connected": l.connected, "speed": l.speed, "ssPlus": l.super_speed_plus,
                     "ssCap": l.ss_capable, "sspCap": l.ssp_capable, "vid": format!("{:04X}", l.vid), "pid": format!("{:04X}", l.pid),
                     "isHub": l.is_hub, "ma": l.max_power_ma, "self": l.self_powered,
+                    "ext": ext_root.contains_key(&l.hub.to_uppercase()),
                 })).collect::<Vec<_>>(),
                 "displays": raw_displays,
             }),

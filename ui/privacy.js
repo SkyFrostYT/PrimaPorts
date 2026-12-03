@@ -41,6 +41,7 @@
         ...rest,
         id: alias('device', d.id),
         portRef: alias('port', d.portRef),
+        ...(d.dock ? { dock: alias('device', d.dock) } : {}),
         name: bt && !d.nameKey ? bluetoothName(d) : d.name,
         info,
       };
