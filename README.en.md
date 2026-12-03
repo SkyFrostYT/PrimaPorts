@@ -40,7 +40,7 @@ window: one glance tells you **which port is in use, by what, at what speed and 
 - **Unobtrusive**: closing the window sends it to the system tray. PrimaPorts keeps watching and shows a Windows notification for every connection.
 - **Your style**: six ready-made styles (Prima, Office, Neon, Retro, Candy, Night) or fine-tuning: light, dark or automatic mode, 8 accent colors or any color, 4 ambiances, 4 icon packs (Outline, Duo, Colors, Emoji), 4 logos (also used for the tray icon), corners, density and font.
 - **Bilingual**: English and French interface, following your Windows language or your own choice.
-- **Lightweight**: a full scan takes about 0.4 seconds; the window is not redrawn while hidden.
+- **Ultra light**: written in Rust. A scan takes a few tens of milliseconds, nothing runs between two connections (Windows notifies PrimaPorts) and, with the window closed, only a tiny program of a few megabytes stays in the notification area.
 - **Handy**: global shortcut to open PrimaPorts from anywhere (off by default), start with Windows, export to CSV, JSON or text, quick search (`Ctrl K`), light or dark theme, layout that adapts to your screen size.
 
 <div align="center">
@@ -62,6 +62,9 @@ window: one glance tells you **which port is in use, by what, at what speed and 
    "Windows protected your PC": click **More info**, then **Run anyway**.
 
 **Requirements:** Windows 10 or 11, 64-bit. No administrator rights needed.
+PrimaPorts renders its interface with WebView2, already present on up-to-date Windows 10 and 11 (the installer adds it if needed).
+
+**Upgrading from 1.x?** Uninstall it first (*Settings* → *Apps*). The activity log, settings, device names and charger wattage are kept; the chosen appearance and the PC map need to be set up once again.
 
 ## Usage
 
@@ -88,11 +91,10 @@ Before sharing an export on a forum, tick **Anonymous exports** in the **…** m
 
 ## How it works
 
-- The device list is read directly from Windows (SetupAPI), in a single pass.
-- Physical USB ports, their type (USB‑A or USB‑C), the negotiated speed and the declared power are read directly from the USB controllers, the same way Microsoft's USBView tool does.
-- Windows reports every connection and every power change, and PrimaPorts updates the display immediately.
-- The app is built with Electron; data collection relies on PowerShell and two small C# modules.
-- The collector's code is stored inside the app archive, whose integrity Electron checks, and handed straight to PowerShell. If PrimaPorts' files have been modified, scanning is blocked.
+- **All Rust, no PowerShell, no WMI.** The device list is read from Windows (SetupAPI) in a single pass; USB ports, their type, the negotiated speed and the declared power are read from the USB controllers, the way Microsoft's USBView tool does; displays through the Windows display API and their EDID; battery, network and drives through their drivers.
+- **Nothing runs for nothing.** Windows notifies PrimaPorts of every connection, AC / battery switch, network cable or audio jack; a scan only runs then (plus a safety check every 30 s with the window open, every 5 min otherwise).
+- **Window closed, memory released.** The window (WebView2 web engine) is destroyed 30 s after being hidden and recreated when reopened: only a tiny program stays in the notification area.
+- The app is built with [Tauri 2](https://tauri.app); the interface (HTML, CSS, JavaScript) is embedded in the program.
 
 ## Good to know
 
@@ -107,38 +109,44 @@ Before sharing an export on a forum, tick **Anonymous exports** in the **…** m
 
 ## Building from source
 
-Requirements: [Node.js](https://nodejs.org) 20 or later.
+Requirements: [Rust](https://rustup.rs) (stable, with the Visual Studio build tools) and [Node.js](https://nodejs.org) 20 or later.
 
 ```bash
 npm install
-npm start
+npm run dev
 ```
 
-To produce the installer and the portable version in `dist/`:
+To produce the installer (`target/release/bundle/nsis/`) and the standalone program (`target/release/PrimaPorts.exe`, usable as the portable version):
 
 ```bash
-npm run dist
+npm run build
 ```
 
-Tests (engine, anonymous exports, strings; plus a real scan on Windows):
+Tests:
 
 ```bash
 npm test
+cargo test --workspace
 ```
 
-On every push to GitHub, continuous integration (`.github/workflows/ci.yml`) runs the tests and the collector on Windows, then builds the installer and the portable version (downloadable from the *Actions* tab).
+`npm test` checks the interface (strings, anonymous exports, appearance); `cargo test` checks the core (ports, tips, settings, activity log) and, on Windows, the real scan, ejection and monitoring.
 
-**Publishing a version**: bump `version` in `package.json`, then on GitHub *Releases* → *Draft a new release*, create a tag containing that number (e.g. `v1.3.0`) and publish. The `.github/workflows/release.yml` workflow builds the app from that tag and attaches the installer, the portable version and their SHA‑256 checksums to the release. For an already published release: *Actions* → *Release* → *Run workflow*.
+Tools:
+- `cargo run --release -p primaports-core --bin primaports-collect` prints the PC snapshot as JSON (`--bench 30`: scan speed);
+- `tools\compare.ps1` compares, on your PC, the Rust collector with the former PowerShell collector;
+- `tools\measure.ps1 -Exe <program>` measures memory and CPU use, window hidden then open.
+
+On every push to GitHub, continuous integration (`.github/workflows/ci.yml`) runs the tests and the collector on Windows, then builds the installer and the portable version (downloadable from the *Actions* tab). The `bench.yml` workflow measures side by side the consumption of version 1.3.0 (Electron) and of the Rust version.
+
+**Publishing a version**: bump `version` in `package.json` (and `Cargo.toml`), then on GitHub *Releases* → *Draft a new release*, create a tag containing that number (e.g. `v2.0.0`) and publish. The `.github/workflows/release.yml` workflow builds the app from that tag and attaches the installer, the portable version and their SHA‑256 checksums to the release. For an already published release: *Actions* → *Release* → *Run workflow*.
 
 | Folder / file | Purpose |
 | --- | --- |
-| `app/` | Electron app: window, tray icon, notifications, shortcut, collection engine, activity log and settings; `app/ports.js` links USB‑C displays to their port and computes per-port power and tips. |
-| `ui/` | User interface (HTML, CSS, JavaScript); `ui/i18n.js` holds the English and French strings. |
-| `collector/collect.ps1` | Inventory of plugged-in devices; language-neutral output, translated by the UI. |
-| `collector/Devices.cs` | Native read of the Windows device list (SetupAPI) and USB drive ejection. |
-| `collector/UsbTopology.cs` | Reads the USB controllers: ports, USB‑C, speed, power. |
-| `collector/worker.ps1` · `watcher.ps1` | Long-running collector (it receives the code above from the app) and connection event listener. |
+| `crates/core/` | Rust core: native collection (`collect/`), monitoring (`watch.rs`), ports and tips (`ports.rs`), settings and activity log (`engine.rs`), notification strings (`text.rs`). |
+| `src-tauri/` | Tauri app: tray icon, window, notifications, global shortcut, start with Windows, commands called by the interface. |
+| `ui/` | User interface (HTML, CSS, JavaScript); `ui/bridge.js` connects it to the Rust program, `ui/i18n.js` holds the English and French strings. |
 | `ui/privacy.js` | Anonymous exports. |
 | `ui/style.js` | Customization: ready-made styles, colors, ambiances, icon and logo packs. |
-| `test/` | Tests (`npm test`). |
-| `build/` | Icons and the script that generates them (`python build/make-icons.py`). |
+| `test/` | Interface tests (`npm test`). |
+| `tools/` | Comparison with the former PowerShell collector (`legacy-collector/`), consumption measurements. |
+| `build/` | Script that generates the icons (`python build/make-icons.py`). |

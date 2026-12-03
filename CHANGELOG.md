@@ -1,5 +1,19 @@
 # Journal des changements
 
+## 2.0.0 — Réécrit en Rust : PrimaPorts ne consomme presque plus rien
+
+Même application, mêmes fonctions, mais un moteur entièrement nouveau.
+
+- **Plus d'Electron** : l'application est construite avec Tauri 2 et utilise le moteur web WebView2 déjà présent dans Windows, au lieu d'embarquer son propre Chromium. Installeur et programme beaucoup plus petits.
+- **Plus de PowerShell ni de WMI** : toute la collecte (prises USB, vitesse, puissance, écrans et EDID, batterie, réseau filaire, disques, audio, Bluetooth) est faite en Rust en appelant directement Windows. Une analyse prend quelques dizaines de millisecondes au lieu de ~0,4 s, sans lancer aucun processus.
+- **Aucune analyse inutile** : Windows prévient PrimaPorts à chaque branchement, passage secteur / batterie, câble réseau ou prise jack. Entre deux événements, PrimaPorts dort (contrôle de sécurité toutes les 30 s fenêtre ouverte, toutes les 5 min sinon).
+- **Fenêtre fermée, mémoire rendue** : la fenêtre est détruite 30 s après avoir été cachée et recréée instantanément à la réouverture. Il ne reste près de l'horloge qu'un programme de quelques mégaoctets.
+- Nouvelle barre de titre intégrée (réduire, agrandir, fermer), déplaçable, double-clic pour agrandir. Zoom `Ctrl +` / `Ctrl -` / `Ctrl 0` conservé.
+- Éjection des disques USB faite directement par Windows (Configuration Manager), sans script intermédiaire.
+- Données conservées : journal, réglages, surnoms, appareils silencieux, puissance du chargeur restent dans `%APPDATA%\PrimaPorts`.
+- **Mise à jour depuis la 1.x** : désinstaller d'abord la 1.x. L'apparence choisie et le schéma du PC sont à refaire une fois.
+- Pour les développeurs : `primaports-collect` (instantané JSON, `--bench`), `tools/compare.ps1` (comparaison avec l'ancien collecteur), `tools/measure.ps1` (mémoire et processeur), workflow `bench.yml` (1.3.0 contre 2.0.0).
+
 ## 1.3.0 — Conseils, schéma du PC, vos appareils
 
 - **Conseils** (sous les prises, discrets et masquables) :
