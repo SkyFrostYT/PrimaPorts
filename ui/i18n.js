@@ -44,6 +44,16 @@
       'menu.switchLang': 'Switch to English',
       'ports.title': 'Prises du PC', 'ports.used': '{n} prise USB utilisée sur {total}', 'ports.usedMany': '{n} prises USB utilisées sur {total}',
       'ports.none': 'Aucune prise utilisée', 'ports.noneHint': 'Branchez un appareil : sa prise apparaîtra ici.',
+      'ports.dpAlt': 'DisplayPort par USB‑C', 'ports.hub': 'Hub USB', 'ports.unknown': 'Appareil USB',
+      'bar.lastScan': 'dernière analyse à {time}',
+      'ev.scanned': 'Analyse terminée', 'ev.scannedOne': '{n} appareil connecté · {time}', 'ev.scannedMany': '{n} appareils connectés · {time}',
+      'port.dp-usb4': 'DisplayPort (USB4 / Thunderbolt)', 'port.usb-display': 'Écran USB (DisplayLink)',
+      'info.note.usbc-dp-alt': 'Branché en DisplayPort par cette prise USB‑C (mode alternatif)',
+      'info.note.usbc-dp-probable': 'Très probablement branché en DisplayPort par cette prise USB‑C (mode alternatif)',
+      'info.note.usbc-usb4': 'DisplayPort transporté par USB4 / Thunderbolt sur cette prise USB‑C',
+      'info.supply': 'Alimentation', 'info.supply.usbc-pd': 'Un écran branché sur secteur ne consomme rien sur le PC, et peut même le recharger par USB‑C. Windows ne donne pas la puissance échangée (USB Power Delivery) : si l’écran recharge le PC, elle apparaît dans le panneau Alimentation.',
+      'info.byHub': 'fournie par le hub, qui a sa propre alimentation',
+      'info.portPower': 'Puissance de la prise (max déclaré)',
       'ports.wireless': 'Sans fil', 'ports.many': '{n} appareils', 'ports.toBattery': '{w} W vers la batterie', 'ports.ac': 'Secteur',
       'ports.analog': 'Audio analogique', 'ports.wired': 'Réseau filaire', 'ports.videoOut': 'Sortie vidéo',
       'dev.title': 'Appareils connectés · {n}', 'dev.search': 'Rechercher', 'dev.searchLabel': 'Rechercher un appareil',
@@ -134,6 +144,16 @@
       'menu.switchLang': 'Passer en français',
       'ports.title': 'PC ports', 'ports.used': '{n} of {total} USB ports in use', 'ports.usedMany': '{n} of {total} USB ports in use',
       'ports.none': 'No port in use', 'ports.noneHint': 'Plug in a device: its port will show up here.',
+      'ports.dpAlt': 'DisplayPort over USB‑C', 'ports.hub': 'USB hub', 'ports.unknown': 'USB device',
+      'bar.lastScan': 'last scan at {time}',
+      'ev.scanned': 'Scan complete', 'ev.scannedOne': '{n} connected device · {time}', 'ev.scannedMany': '{n} connected devices · {time}',
+      'port.dp-usb4': 'DisplayPort (USB4 / Thunderbolt)', 'port.usb-display': 'USB display (DisplayLink)',
+      'info.note.usbc-dp-alt': 'Connected as DisplayPort through this USB‑C port (alternate mode)',
+      'info.note.usbc-dp-probable': 'Most likely connected as DisplayPort through this USB‑C port (alternate mode)',
+      'info.note.usbc-usb4': 'DisplayPort carried over USB4 / Thunderbolt on this USB‑C port',
+      'info.supply': 'Power', 'info.supply.usbc-pd': 'A mains-powered display draws nothing from the PC, and may even charge it over USB‑C. Windows does not report the power exchanged (USB Power Delivery): if the display charges the PC, it shows up in the Power panel.',
+      'info.byHub': 'supplied by the hub, which has its own power',
+      'info.portPower': 'Port power (declared max)',
       'ports.wireless': 'Wireless', 'ports.many': '{n} devices', 'ports.toBattery': '{w} W to the battery', 'ports.ac': 'Mains power',
       'ports.analog': 'Analog audio', 'ports.wired': 'Wired network', 'ports.videoOut': 'Video output',
       'dev.title': 'Connected devices · {n}', 'dev.search': 'Search', 'dev.searchLabel': 'Search for a device',
@@ -244,10 +264,11 @@
     function infoRows(d, ports) {
       const rows = [];
       const port = ports && d.portRef ? ports.find(p => p.id === d.portRef) : null;
-      if (port) rows.push([t('info.port'), `${portLabel(port)} (${portStandard(port)})`]);
+      if (port) rows.push([t('info.port'), `${portLabel(port)} (${port.display === d.id ? t('ports.dpAlt') : portStandard(port)})`]);
+      if (port && port.watts && port.deviceId === d.id && port.display !== d.id) rows.push([t('info.portPower'), `${num(port.watts)} W`]);
       if (d.speedMbps) rows.push([d.category === 'network' ? t('info.rate') : t('info.speed'), d.portType && d.portType.startsWith('usb') ? speed(d.speedMbps) : rate(d.speedMbps)]);
       if (d.selfPowered) rows.push([t('info.power'), t('info.selfPowered')]);
-      else if (d.watts != null && d.milliamps != null) rows.push([t('info.power'), t('info.powerValue', { w: num(d.watts), ma: d.milliamps })]);
+      else if (d.watts != null && d.milliamps != null) rows.push([t('info.power'), t('info.powerValue', { w: num(d.watts), ma: d.milliamps }) + (d.poweredByHub ? ' · ' + t('info.byHub') : '')]);
       if (d.battery != null) rows.push([t('info.battery'), `${d.battery} %`]);
       const audio = [];
       for (const [k, v] of d.info || []) {
@@ -261,6 +282,7 @@
           case 'made': rows.push([t('info.made'), v.week && v.week < 54 ? t('info.madeValue', v) : String(v.year)]); break;
           case 'note': rows.push([t('info.note'), t('info.note.' + v)]); break;
           case 'role': rows.push([t('info.role'), t('info.role.' + v)]); break;
+          case 'supply': rows.push([t('info.supply'), t('info.supply.' + v)]); break;
           case 'charge': rows.push([t('info.charge'), v === 'full' ? t('info.charge.full') : `${num(v)} W`]); break;
           case 'audio': audio.push(v); break;
           default: rows.push([t('info.' + k), String(v), k === 'mac' || k === 'btAddress']);

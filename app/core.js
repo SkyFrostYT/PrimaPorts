@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const childProcess = require('child_process');
 const { EventEmitter } = require('events');
+const Ports = require('./ports');
 
 // Chemin complet : jamais un « powershell.exe » trouvé dans le dossier courant ou le PATH
 const POWERSHELL = path.win32.join(process.env.SystemRoot || process.env.windir || 'C:\\Windows',
@@ -263,6 +264,7 @@ class Core extends EventEmitter {
       if (next.error) throw new Error(String(next.error));
       next.devices = (Array.isArray(next.devices) ? next.devices : []).filter(isActive);
       next.ports = Array.isArray(next.ports) ? next.ports : [];
+      Ports.enrich(next);   // écrans USB‑C reliés à leur prise, puissance par prise
       next.power = this.#enrichPower(next.power || {});
       const events = this.snapshot ? Core.diff(this.snapshot, next) : [];
       this.snapshot = next;

@@ -29,7 +29,7 @@
     };
 
     if (s.computer) s.computer = { ...s.computer, name: 'PC' };
-    s.ports = (s.ports || []).map(p => ({ ...p, id: alias('port', p.id), deviceId: alias('device', p.deviceId) }));
+    s.ports = (s.ports || []).map(p => ({ ...p, id: alias('port', p.id), deviceId: alias('device', p.deviceId), display: alias('device', p.display) }));
     s.devices = (s.devices || []).map(d => {
       const bt = (d.tags || []).includes('bluetooth') || /^bluetooth/.test(d.connection || '');
       const info = (d.info || [])

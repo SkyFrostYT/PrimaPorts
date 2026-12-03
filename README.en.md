@@ -95,6 +95,8 @@ Before sharing an export on a forum, tick **Anonymous exports** in the **…** m
 - On AC power, Windows only measures the battery charging rate, so the PC's consumption is **estimated** from measurements taken on battery.
 - Only USB ports are known in advance. An HDMI, audio jack or Ethernet port only appears while it is in use.
 - With a USB‑C to HDMI adapter, Windows often reports "DisplayPort".
+- A display connected over USB‑C is linked to its port when Windows gives a hint (the display's USB hub, a "Billboard" device). Without any hint, it stays listed as "DisplayPort". Windows does not report the power exchanged over USB Power Delivery.
+- When in doubt, the JSON export (**…** menu) includes a `diagnostic` section with raw port and display data.
 
 ## Building from source
 

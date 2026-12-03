@@ -37,6 +37,8 @@ const GLYPHS = {
 GLYPHS.vga = GLYPHS.dvi;
 GLYPHS['wireless-display'] = GLYPHS.wireless;
 GLYPHS['ethernet-usb'] = GLYPHS.ethernet;
+GLYPHS['dp-usb4'] = GLYPHS['usb-c'];
+GLYPHS['usb-display'] = GLYPHS['usb-a'];
 const icon = (n, cls = '') => `<svg viewBox="0 0 24 24" class="${cls}" aria-hidden="true">${ICONS[n] || ICONS.usb}</svg>`;
 const glyph = t => `<svg viewBox="0 0 34 22" aria-hidden="true">${GLYPHS[t] || GLYPHS.video}</svg>`;
 // Tuile d'un type d'appareil, selon le pack d'icônes choisi (ou imposé, pour les aperçus)
@@ -86,6 +88,8 @@ function render() {
   if (document.hidden) { state.dirty = true; return; }
   state.dirty = false;
   $('#machine').textContent = `${s.computer.name} · ${s.computer.model || ''}`;
+  // Heure de la dernière analyse, au survol de « En direct »
+  $('#live').title = `${L.t('bar.liveTitle')} · ${L.t('bar.lastScan', { time: new Date(s.generatedAt).toLocaleTimeString(L.locale) })}`;
   renderSockets(s);
   renderDevices(s);
   renderPower(s.power || {});
@@ -94,8 +98,14 @@ function render() {
 // Prises : les connecteurs USB du PC occupés, plus les liaisons actives non USB (vidéo, jack, Ethernet, secteur, Bluetooth).
 function renderSockets(s) {
   const byId = new Map(s.devices.map(d => [d.id, d]));
-  const tiles = s.ports.filter(p => p.deviceId && byId.has(p.deviceId))
-    .map(p => ({ type: p.type, label: L.portLabel(p), sub: L.portStandard(p), device: byId.get(p.deviceId) }));
+  // Prise USB occupée : par un appareil listé, ou seulement par un hub (écran, station…) sans rien derrière
+  const usedPort = p => (p.deviceId && byId.has(p.deviceId)) || p.link;
+  const tiles = s.ports.filter(usedPort).map(p => {
+    const device = byId.get(p.deviceId) || null;
+    const sub = [p.display ? L.t('ports.dpAlt') : L.portStandard(p), p.watts ? `${L.num(p.watts)} W` : ''].filter(Boolean).join(' · ');
+    const who = device ? null : p.link.name || L.t(p.link.hub ? 'ports.hub' : 'ports.unknown');
+    return { type: p.type, label: L.portLabel(p), sub, device, who };
+  });
   for (const d of s.devices) {
     if (!d.portType || d.portRef || d.portType === 'bluetooth') continue;
     const sub = {
@@ -108,7 +118,7 @@ function renderSockets(s) {
   const bt = s.devices.filter(d => d.portType === 'bluetooth');
   if (bt.length) tiles.push({ type: 'bluetooth', label: 'Bluetooth', sub: L.t('ports.wireless'), device: bt.length === 1 ? bt[0] : null, many: bt.length });
 
-  const used = s.ports.filter(p => p.deviceId && byId.has(p.deviceId)).length;
+  const used = s.ports.filter(usedPort).length;
   $('#portsSummary').textContent = s.ports.length ? L.t(used > 1 ? 'ports.usedMany' : 'ports.used', { n: used, total: s.ports.length }) : '';
 
   if (!tiles.length) {
@@ -116,9 +126,9 @@ function renderSockets(s) {
     return;
   }
   $('#sockets').innerHTML = tiles.map(t => {
-    const who = t.device ? L.deviceName(t.device) : L.t('ports.many', { n: t.many });
+    const who = t.device ? L.deviceName(t.device) : t.who || L.t('ports.many', { n: t.many });
     return `<button class="socket on ${t.device && state.fresh.has(t.device.id) ? 'flash' : ''}" type="button"
-        data-goto="${t.device ? esc(t.device.id) : 'bt'}">
+        data-goto="${t.device ? esc(t.device.id) : t.many ? 'bt' : ''}">
       <span class="glyph">${glyph(t.type)}</span>
       <span><b>${esc(t.label)}</b><small>${esc(t.sub)}</small></span>
       <span class="who">${esc(who)}</span>
@@ -273,7 +283,10 @@ async function load() {
 async function refresh() {
   const btn = $('#refreshBtn');
   btn.classList.add('spin');
-  try { await api.refresh(); } catch (e) { toast(L.t('dev.error'), L.error(e)); }
+  try {
+    const s = await api.refresh();
+    toast(L.t('ev.scanned'), L.t(s.devices.length > 1 ? 'ev.scannedMany' : 'ev.scannedOne', { n: s.devices.length, time: time(s.generatedAt) }), 'usb');
+  } catch (e) { toast(L.t('dev.error'), L.error(e)); }
   finally { btn.classList.remove('spin'); }
 }
 
@@ -313,7 +326,8 @@ function report(s) {
   const byId = new Map(s.devices.map(d => [d.id, d]));
   for (const port of s.ports) {
     const d = byId.get(port.deviceId);
-    lines.push(`  • ${L.portLabel(port)} (${L.portStandard(port)}) : ${d ? L.deviceName(d) : t('export.free')}`);
+    const occupant = d ? L.deviceName(d) : port.link ? port.link.name || t(port.link.hub ? 'ports.hub' : 'ports.unknown') : t('export.free');
+    lines.push(`  • ${L.portLabel(port)} (${port.display ? t('ports.dpAlt') : L.portStandard(port)}) : ${occupant}${port.watts ? ` — ${num(port.watts)} W` : ''}`);
   }
   lines.push('', t('export.devices'));
   for (const d of sorted(s)) {

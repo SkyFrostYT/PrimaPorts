@@ -96,6 +96,8 @@ Avant de partager un export sur un forum, cochez **Exports anonymes** dans le me
 - Sur secteur, Windows ne mesure que la recharge de la batterie. La consommation du PC est donc **estimée** à partir des mesures faites sur batterie.
 - Seules les prises USB sont connues à l'avance. Une prise HDMI, jack ou Ethernet n'apparaît que lorsqu'elle sert.
 - Avec un adaptateur USB‑C vers HDMI, Windows indique souvent « DisplayPort ».
+- Un écran branché en USB‑C est rattaché à sa prise quand Windows en donne un indice (hub USB de l'écran, appareil « Billboard »). Sans aucun indice, il reste affiché en « DisplayPort ». Windows ne communique pas la puissance échangée en USB Power Delivery.
+- En cas de doute, l'export JSON (menu **…**) contient une section `diagnostic` avec les données brutes des prises et des écrans.
 
 ## Compiler depuis les sources
 

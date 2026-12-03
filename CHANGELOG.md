@@ -1,5 +1,16 @@
 # Journal des changements
 
+## 1.2.1 — Écrans USB‑C
+
+- **Écran branché en USB‑C (DisplayPort alternatif)** : il est maintenant rattaché à sa prise USB‑C, qui n'apparaît plus comme libre (« USB‑C · DisplayPort par USB‑C »). PrimaPorts s'appuie sur le hub USB de l'écran (même fabricant) ou sur l'appareil « Billboard » qui annonce le mode DisplayPort ; avec un seul écran et un seul hub USB‑C, le lien est signalé comme « très probable ».
+- **Écrans USB4 / Thunderbolt** reconnus comme tels et rattachés à leur prise USB‑C.
+- **Écrans DisplayLink** (stations d'accueil USB) : ils étaient ignorés ; ils apparaissent maintenant, rattachés à la prise de l'adaptateur.
+- **Puissance par prise** : chaque prise USB indique la puissance maximale demandée par ce qui y est branché. Les appareils branchés sur le hub d'un écran ou d'une station alimentés séparément ne comptent plus dans la consommation USB du PC.
+- Une prise occupée seulement par un hub USB n'apparaît plus comme libre.
+- **Réanalyser** (bouton ⟳, `F5`) affiche maintenant « Analyse terminée » avec le nombre d'appareils ; l'heure de la dernière analyse s'affiche au survol de « En direct ».
+- **Diagnostic** : l'export JSON contient les données brutes des prises USB et des écrans, pour comprendre un cas non reconnu.
+- Windows ne communique pas la puissance échangée en USB Power Delivery : la fiche d'un écran USB‑C l'explique.
+
 ## 1.2.0 — Personnalisation
 
 - **Nouveau panneau « Personnaliser »** (bouton palette en haut à droite, ou menu **…**) ; chaque changement s'applique tout de suite et reste mémorisé.
