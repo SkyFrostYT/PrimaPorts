@@ -46,4 +46,4 @@ jobs:
       - run: npx tauri build --no-bundle
       - name: Consommation mesurée
         shell: pwsh
-        run: ./tools/measure.ps1 -Exe target/release/PrimaPorts.exe -Label 'Rust 2.0.0'
+        run: ./tools/measure.ps1 -Exe target/release/PrimaPorts.exe -Label 'Rust (RustMain)'
