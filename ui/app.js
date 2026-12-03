@@ -558,7 +558,27 @@ document.addEventListener('submit', e => {
 $('#q').addEventListener('input', e => { state.q = e.target.value.trim().toLowerCase(); if (state.snap) renderDevices(state.snap); });
 $('#refreshBtn').addEventListener('click', refresh);
 $('#clearHistory').addEventListener('click', () => api.clearHistory().then(h => { state.history = h; renderHistory(); }));
+// ------------------------------------------------------------------ fenêtre (barre de titre dessinée par l'interface)
+const NO_DRAG = 'button, input, label, a, select, textarea, .menu-pop';
+$('.bar').addEventListener('mousedown', e => {
+  if (e.button === 0 && e.detail === 1 && !e.target.closest(NO_DRAG)) api.windowAction?.('drag');
+});
+$('.bar').addEventListener('dblclick', e => { if (!e.target.closest(NO_DRAG)) api.windowAction?.('maximize'); });
+document.addEventListener('click', e => {
+  const w = e.target.closest('[data-win]');
+  if (w) api.windowAction?.(w.dataset.win);
+});
+// Pas de menu « Imprimer / Inspecter » du moteur web, sauf dans les champs de texte (copier / coller)
+document.addEventListener('contextmenu', e => { if (!e.target.closest('input, textarea')) e.preventDefault(); });
+// Raccourcis du navigateur sans objet dans une application (imprimer, recharger, rechercher dans la page…)
+const BROWSER_KEYS = new Set(['p', 'r', 'f', 'g', 'j', 'u', 's', 'o', 'n', 't', 'w', 'h']);
+
 document.addEventListener('keydown', e => {
+  const ctrl = e.ctrlKey || e.metaKey;
+  if (ctrl && (e.key === '+' || e.key === '=')) { e.preventDefault(); api.setZoom?.('in'); return; }
+  if (ctrl && e.key === '-') { e.preventDefault(); api.setZoom?.('out'); return; }
+  if (ctrl && e.key === '0') { e.preventDefault(); api.setZoom?.('reset'); return; }
+  if ((ctrl && BROWSER_KEYS.has(e.key.toLowerCase())) || (ctrl && e.shiftKey && e.key.toLowerCase() === 'i') || ['F3', 'F7', 'F12'].includes(e.key)) { e.preventDefault(); return; }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('#q').focus(); $('#q').select(); }
   if (e.key === 'F5') { e.preventDefault(); refresh(); }
   if ((e.ctrlKey || e.metaKey) && e.key === ',') { e.preventDefault(); openPanel('general'); }

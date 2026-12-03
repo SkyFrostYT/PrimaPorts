@@ -18,19 +18,24 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Dépendances
-        run: npm ci
-        env:
-          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
-      - name: Tests (moteur, exports anonymes, textes, collecte réelle)
+      - uses: Swatinem/rust-cache@v2
+      - run: npm ci
+      - name: Tests de l'interface (textes, exports anonymes, apparence)
         run: npm test
-      - name: Collecteur lancé seul (Windows PowerShell 5.1)
-        shell: powershell
+      - name: Tests Rust (cœur, conseils, réglages ; collecte, éjection et surveillance réelles)
+        run: cargo test --workspace -- --nocapture
+      - name: Collecteur Rust lancé seul, et sa vitesse
+        shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $s = (& .\collector\collect.ps1) -join '' | ConvertFrom-Json
+          cargo build --release -p primaports-core --bin primaports-collect
+          $s = (& target/release/primaports-collect.exe) -join "`n" | ConvertFrom-Json
           if (-not $s.computer.name) { throw 'Collecte vide' }
           "PC : $($s.computer.model) · $(@($s.devices).Count) appareil(s) · $(@($s.ports).Count) prise(s)"
+          & target/release/primaports-collect.exe --bench 30
+      - name: Comparaison avec l'ancien collecteur PowerShell
+        shell: powershell
+        run: .\tools\compare.ps1
 
   build:
     name: Installeur et version portable
@@ -42,24 +47,23 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - uses: Swatinem/rust-cache@v2
       - run: npm ci
-      - run: npm run dist
-      - name: Vérifie le contenu du paquet
+      - run: npm run build
+      - name: Fichiers produits
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          # Sur disque : uniquement les deux lanceurs, comparés à l'archive au démarrage
-          $onDisk = (Get-ChildItem dist/win-unpacked/resources/collector).Name | Sort-Object
-          if (($onDisk -join ',') -ne 'watcher.ps1,worker.ps1') { throw "Fichiers inattendus : $onDisk" }
-          # Dans app.asar : tout le collecteur
-          $list = node -e "console.log(require('@electron/asar').listPackage('dist/win-unpacked/resources/app.asar').join('\n'))"
-          foreach ($f in 'collect.ps1', 'Devices.cs', 'UsbTopology.cs', 'worker.ps1', 'watcher.ps1') {
-            if (-not ($list -match [regex]::Escape("collector\$f"))) { throw "$f absent de app.asar" }
-          }
-          'Paquet conforme'
+          $v = node -p "require('./package.json').version"
+          New-Item -ItemType Directory -Force out | Out-Null
+          Copy-Item (Get-ChildItem target/release/bundle/nsis/*.exe | Select-Object -First 1) "out/PrimaPorts-Setup-$v.exe"
+          Copy-Item target/release/PrimaPorts.exe "out/PrimaPorts-$v-portable.exe"
+          Get-ChildItem out | ForEach-Object { '{0} : {1:N1} Mo' -f $_.Name, ($_.Length / 1MB) }
+      - name: Consommation mesurée (mémoire, processeur)
+        shell: pwsh
+        run: ./tools/measure.ps1 -Exe target/release/PrimaPorts.exe
       - uses: actions/upload-artifact@v4
         with:
           name: PrimaPorts-windows
-          path: |
-            dist/*.exe
+          path: out/*.exe
           if-no-files-found: error

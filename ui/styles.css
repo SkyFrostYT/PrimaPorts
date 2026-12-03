@@ -46,9 +46,13 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .muted { color: var(--muted); font-size: 13px; }
 
 /* ------------------------------------------------------------ barre */
-/* La barre du haut sert de barre de titre : on peut y déplacer la fenêtre ; les boutons Windows sont à droite */
-.bar { -webkit-app-region: drag; user-select: none; padding-right: 138px; }
-.bar button, .bar input, .menu-pop { -webkit-app-region: no-drag; }
+/* La barre du haut sert de barre de titre : on y déplace la fenêtre (double-clic : agrandir) ; ses boutons sont à droite */
+.bar { user-select: none; padding-right: 138px; }
+.winctl { position: absolute; top: 0; right: 0; height: 100%; display: flex; }
+.winctl button { width: 46px; border: 0; background: none; color: var(--ink-2); display: grid; place-items: center; }
+.winctl button:hover { background: var(--sunk); color: var(--ink); }
+.winctl button.close:hover { background: #c42b1c; color: #fff; }
+.winctl svg { width: 16px; height: 16px; stroke-width: 1.4; }
 .menu-label { margin: 4px 10px 4px; font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
 .menu-pop hr { border: 0; border-top: 1px solid var(--line); margin: 6px 4px; }
 .menu-pop .check { display: flex; align-items: center; gap: 8px; }
@@ -384,6 +388,8 @@ kbd { font: 11px var(--mono); color: var(--muted); border: 1px solid var(--line-
 }
 @media (max-width: 640px) {
   .bar-in, .page { padding-left: 16px; padding-right: 16px; }
+  .bar { padding-right: 114px; }
+  .winctl button { width: 38px; }
   .live em, kbd { display: none; }
   .card { padding: 16px; }
   .card-head { flex-wrap: wrap; }

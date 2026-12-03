@@ -1,6 +1,6 @@
 # Joint l'installeur et la version portable à une release GitHub.
 # - Automatique : publier une release (onglet Releases → Draft a new release → Publish) lance ce workflow,
-#   qui construit l'application depuis le tag de la release et y ajoute les .exe (une dizaine de minutes).
+#   qui construit l'application depuis le tag de la release et y ajoute les .exe.
 # - À la main : Actions → Release → Run workflow, avec le nom du tag d'une release déjà publiée.
 name: Release
 
@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Tag de la release à compléter (ex. v1.3.0)
+        description: Tag de la release à compléter (ex. v2.0.0)
         required: true
 
 permissions:
@@ -30,9 +30,11 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - uses: Swatinem/rust-cache@v2
       - run: npm ci
       - run: npm test
-      # Évite de publier, par erreur, une version 1.2.1 sous un tag v1.3.0
+      - run: cargo test --workspace
+      # Évite de publier, par erreur, une version 2.0.0 sous un tag v2.1.0
       - name: Le tag correspond à la version de package.json
         shell: bash
         run: |
@@ -41,12 +43,17 @@ jobs:
             *"$version"*) echo "Tag $TAG · version $version" ;;
             *) echo "::error::Le tag « $TAG » ne contient pas la version de package.json ($version). Mettez la version à jour ou renommez le tag."; exit 1 ;;
           esac
-      - run: npm run dist
-      - name: Empreintes SHA-256
+      - run: npm run build
+      - name: Fichiers et empreintes SHA-256
         shell: bash
-        run: cd dist && sha256sum *.exe > SHA256SUMS.txt && cat SHA256SUMS.txt
+        run: |
+          version=$(node -p "require('./package.json').version")
+          mkdir -p out
+          cp target/release/bundle/nsis/*.exe "out/PrimaPorts-Setup-$version.exe"
+          cp target/release/PrimaPorts.exe "out/PrimaPorts-$version-portable.exe"
+          cd out && sha256sum *.exe > SHA256SUMS.txt && cat SHA256SUMS.txt
       - name: Ajoute les fichiers à la release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$TAG" dist/*.exe dist/SHA256SUMS.txt --clobber --repo "$GITHUB_REPOSITORY"
+        run: gh release upload "$TAG" out/*.exe out/SHA256SUMS.txt --clobber --repo "$GITHUB_REPOSITORY"
