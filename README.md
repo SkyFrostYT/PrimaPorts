@@ -31,6 +31,7 @@ prise est utilisée, par quoi, à quelle vitesse et avec quelle puissance**.
 ## Fonctionnalités
 
 - **Prises du PC** : chaque prise occupée (USB‑A, USB‑C, HDMI, DisplayPort, jack, Ethernet, Bluetooth, alimentation) avec l'appareil qui y est branché.
+- **Stations d'accueil** : un dock USB‑C (Lenovo, Dell, HP, générique…), USB (DisplayLink) ou Thunderbolt apparaît comme un seul appareil, avec ses écrans, son Ethernet et ce qui est branché dessus rangés en dessous. Une seule notification quand on le branche ou le débranche.
 - **Appareils connectés** : souris, claviers, clés USB et disques, écrans, casques, téléphones… avec la prise exacte, la vitesse négociée (12 Mbit/s, 480 Mbit/s, 5 Gbit/s…) et la puissance que chaque appareil USB demande.
 - **Conseils** : PrimaPorts signale un appareil qui tourne moins vite qu'il ne le pourrait (SSD sur une prise USB 2, hub ou câble trop lent) en proposant une prise libre plus rapide, et une prise qui doit fournir plus de courant qu'elle n'en garantit (hub non alimenté chargé de disques).
 - **Schéma du PC** : placez une fois chaque prise sur le côté du PC où elle se trouve (glisser-déposer ou clavier) ; les prises libres et occupées se repèrent d'un coup d'œil, et les conseils disent « à droite », « à l'arrière »…
@@ -105,6 +106,7 @@ Avant de partager un export sur un forum, cochez **Exports anonymes** dans le me
 - Seules les prises USB sont connues à l'avance. Une prise HDMI, jack ou Ethernet n'apparaît que lorsqu'elle sert.
 - Avec un adaptateur USB‑C vers HDMI, Windows indique souvent « DisplayPort ».
 - Un écran branché en USB‑C est rattaché à sa prise quand Windows en donne un indice (hub USB de l'écran, appareil « Billboard »). Sans aucun indice, il reste affiché en « DisplayPort ». Windows ne communique pas la puissance échangée en USB Power Delivery.
+- Une station d'accueil est reconnue à ce qu'elle contient en plus d'un simple hub (appareil « Billboard » pour la vidéo, carte réseau, adaptateur DisplayLink). Une station Thunderbolt 3 a son propre contrôleur USB : PrimaPorts ne compte plus ses prises comme celles du PC, mais ne peut pas toujours dire sur quelle prise Thunderbolt du PC elle est branchée. Windows ne dit pas si c'est la station qui recharge le PC.
 - Les conseils de vitesse reposent sur ce que Windows sait de l'appareil (il le lit dans ses descripteurs USB). Les conseils de puissance comparent le maximum déclaré à ce qu'une prise garantit (2,5 W en USB 2, 4,5 W en USB 3, 7,5 W en USB‑C) : beaucoup de prises fournissent davantage, d'où la formulation prudente.
 - En cas de doute, l'export JSON (menu **…**) contient une section `diagnostic` avec les données brutes des prises et des écrans.
 

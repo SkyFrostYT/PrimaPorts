@@ -1,5 +1,15 @@
 # Journal des changements
 
+## 2.1.0 — Stations d'accueil
+
+- **Stations d'accueil reconnues** : docks USB‑C (Lenovo ThinkPad, Dell, HP, Anker, UGREEN, génériques…), stations USB DisplayLink, stations Thunderbolt, adaptateurs multiport USB‑C. La station apparaît comme un seul appareil (« ThinkPad USB-C Dock Gen2 » quand Windows donne le modèle, sinon « Station d'accueil USB‑C » avec son fabricant), avec un résumé (« 2 écrans · 3 appareils ») et la liste de ce qu'elle contient.
+- Les appareils branchés sur une station (ou sur le hub intégré d'un écran) sont rangés juste en dessous, en retrait, avec « Branché sur : … » dans leur fiche.
+- **Plusieurs écrans sur une même station** : ils sont tous rattachés à la prise USB‑C de la station (avant, un seul écran par prise, et aucun quand la station en portait deux).
+- **Stations Thunderbolt 3** : leur contrôleur USB n'ajoute plus de fausses prises au PC ; leurs appareils, leurs écrans et leur carte réseau sont rattachés à la station.
+- Une seule notification quand une station est branchée ou débranchée, au lieu d'une par appareil.
+- Conseil adapté : un disque ralenti par la station est signalé comme tel, avec une prise USB 3 du PC à utiliser.
+- Diagnostic : l'export JSON indique les prises qui appartiennent à une station Thunderbolt.
+
 ## 2.0.0 — Réécrit en Rust : PrimaPorts ne consomme presque plus rien
 
 Même application, mêmes fonctions, mais un moteur entièrement nouveau.
