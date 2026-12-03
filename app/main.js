@@ -24,7 +24,9 @@ if (!app.requestSingleInstanceLock()) { app.quit(); return; }
 app.setAppUserModelId('fr.primatoria.primaports');
 Menu.setApplicationMenu(null);
 
-let win, tray, core, quitting = false, toldAboutTray = false, theme = 'light', lastBlur = 0;
+let win, tray, core, quitting = false, toldAboutTray = false, lastBlur = 0;
+let colors = THEMES.light;     // fond et texte de la barre de titre (suivent l'apparence choisie)
+let appIcon = null;            // logo choisi dans « Personnaliser » (null : icônes d'origine)
 let L = I18N.create('fr');   // textes de la langue courante (menu de l'icône, notifications)
 const applyLang = () => { L = I18N.create(I18N.resolve(core.settings.lang, app.getLocale())); };
 
@@ -72,7 +74,7 @@ let saveTimer;
 function saveLayout() {
   if (!win || win.isDestroyed()) return;
   const b = win.getNormalBounds();
-  layout = { ...b, maximized: win.isMaximized(), zoom };
+  layout = { ...b, maximized: win.isMaximized(), zoom, colors };
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => fs.writeFile(windowFile(), JSON.stringify(layout), () => {}), 400);
 }
@@ -80,7 +82,7 @@ function saveLayout() {
 function setZoom(z) {
   zoom = clamp(Math.round(z * 20) / 20, 0.7, 1.5);
   win.webContents.setZoomFactor(zoom);
-  win.setTitleBarOverlay({ color: THEMES[theme].bg, symbolColor: THEMES[theme].ink, height: barHeight() });
+  win.setTitleBarOverlay({ color: colors.bg, symbolColor: colors.ink, height: barHeight() });
   saveLayout();
 }
 
@@ -99,15 +101,18 @@ function fitToContent(cssHeight) {
 // ------------------------------------------------------------------ fenêtre
 function createWindow() {
   layout = loadLayout();
+  // Couleurs de la dernière session : pas d'éclair blanc au démarrage en thème sombre
+  if (isHex(layout?.colors?.bg) && isHex(layout?.colors?.ink)) colors = { bg: layout.colors.bg, ink: layout.colors.ink };
+  appIcon = loadAppIcon();
   const bounds = initialBounds();
   win = new BrowserWindow({
     ...bounds, minWidth: 420, minHeight: 480,
     title: 'PrimaPorts',
-    icon: asset('icon.png'),
+    icon: appIcon?.large || asset('icon.png'),
     show: false,
-    backgroundColor: THEMES[theme].bg,
+    backgroundColor: colors.bg,
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: THEMES[theme].bg, symbolColor: THEMES[theme].ink, height: barHeight() },
+    titleBarOverlay: { color: colors.bg, symbolColor: colors.ink, height: barHeight() },
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, spellcheck: false, zoomFactor: zoom },
   });
   if (layout?.maximized) win.maximize();
@@ -160,7 +165,7 @@ function showWindow() {
 
 // ------------------------------------------------------------------ zone de notification
 function createTray() {
-  tray = new Tray(nativeImage.createFromPath(asset('tray.png')));
+  tray = new Tray(appIcon?.tray || nativeImage.createFromPath(asset('tray.png')));
   tray.setToolTip('PrimaPorts');
   // Cliquer sur l'icône retire le focus à la fenêtre juste avant le clic : un « blur » très récent
   // signifie qu'elle était au premier plan, et le clic doit alors la cacher.
@@ -193,7 +198,7 @@ function setOpenAtLogin(on) {
 }
 
 function notify(title, body) {
-  if (Notification.isSupported()) new Notification({ title, body, icon: asset('icon.png'), silent: true }).show();
+  if (Notification.isSupported()) new Notification({ title, body, icon: appIcon?.large || asset('icon.png'), silent: true }).show();
 }
 
 // ------------------------------------------------------------------ moteur
@@ -223,6 +228,23 @@ function startCore() {
     setTimeout(tick, win?.isVisible() ? 20000 : 60000);
   };
   setTimeout(tick, 20000);
+}
+
+// ------------------------------------------------------------------ apparence choisie (logo, couleurs)
+const isHex = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
+const iconFile = () => path.join(app.getPath('userData'), 'icon.json');
+const isPng = v => typeof v === 'string' && v.startsWith('data:image/png;base64,') && v.length < 400000;
+function buildAppIcon(p) {
+  if (!p || !isPng(p.s16) || !isPng(p.s32) || !isPng(p.s256)) return null;
+  const large = nativeImage.createFromDataURL(p.s256);
+  if (large.isEmpty()) return null;
+  const trayImg = nativeImage.createEmpty();
+  trayImg.addRepresentation({ scaleFactor: 1, dataURL: p.s16 });
+  trayImg.addRepresentation({ scaleFactor: 2, dataURL: p.s32 });
+  return { large, tray: trayImg };
+}
+function loadAppIcon() {
+  try { return buildAppIcon(JSON.parse(fs.readFileSync(iconFile(), 'utf8'))); } catch { return null; }
 }
 
 // ------------------------------------------------------------------ IPC
@@ -257,11 +279,28 @@ handle('refresh', () => core.refresh());
 handle('set-charger', w => core.setChargerW(w));
 handle('clear-history', () => core.clearHistory());
 handle('set-open-at-login', on => setOpenAtLogin(!!on));
-handle('set-theme', dark => {
-  theme = dark ? 'dark' : 'light';
-  const t = THEMES[theme];
-  win.setBackgroundColor(t.bg);
-  win.setTitleBarOverlay({ color: t.bg, symbolColor: t.ink, height: barHeight() });
+handle('set-theme', ({ dark, bg, ink } = {}) => {
+  colors = isHex(bg) && isHex(ink) ? { bg, ink } : THEMES[dark ? 'dark' : 'light'];
+  win.setBackgroundColor(colors.bg);
+  win.setTitleBarOverlay({ color: colors.bg, symbolColor: colors.ink, height: barHeight() });
+  saveLayout();
+});
+// Logo choisi : PNG dessinés par l'interface (16 et 32 px pour la zone de notification, 256 px pour la fenêtre)
+handle('set-app-icon', pngs => {
+  if (pngs === null) {
+    appIcon = null;
+    fs.rm(iconFile(), { force: true }, () => {});
+    tray?.setImage(nativeImage.createFromPath(asset('tray.png')));
+    win.setIcon(asset('icon.png'));
+    return true;
+  }
+  const icon = buildAppIcon(pngs);
+  if (!icon) throw new Error('invalid-icon');
+  appIcon = icon;
+  tray?.setImage(icon.tray);
+  win.setIcon(icon.large);
+  fs.writeFile(iconFile(), JSON.stringify({ s16: pngs.s16, s32: pngs.s32, s256: pngs.s256 }), () => {});
+  return true;
 });
 ipcMain.on('content-height', (e, h) => {
   if (trusted(e) && Number.isFinite(h) && h > 0 && h < 20000) fitToContent(h);

@@ -1,5 +1,17 @@
 # Journal des changements
 
+## 1.2.0 — Personnalisation
+
+- **Nouveau panneau « Personnaliser »** (bouton palette en haut à droite, ou menu **…**) ; chaque changement s'applique tout de suite et reste mémorisé.
+- **Six styles prêts à l'emploi** : Prima (d'origine), Bureau, Néon, Rétro, Bonbon, Nuit.
+- **Mode** clair, sombre ou automatique (suit Windows).
+- **Couleur d'accent** : vert, bleu, indigo, violet, rose, rouge, orange, turquoise, ou n'importe quelle couleur (ajustée automatiquement pour rester lisible).
+- **Ambiances** : Papier, Neutre, Ardoise, Noir absolu (idéal pour les écrans OLED). La barre de titre Windows suit le fond choisi.
+- **Packs d'icônes** : Contour, Duo (teinté de l'accent), Couleurs (une couleur par type d'appareil), Emoji.
+- **Packs de logo** : Classique, Pastille, Contour, Trident USB — repris pour l'icône près de l'horloge et dans la barre des tâches.
+- **Forme et texte** : coins carrés à très ronds, densité confortable ou compacte, police Système, Technique ou Machine.
+- Toutes les combinaisons de couleurs sont vérifiées par les tests pour rester lisibles (contraste).
+
 ## 1.1.2 — Sécurité et fiabilité
 
 ### Sécurité

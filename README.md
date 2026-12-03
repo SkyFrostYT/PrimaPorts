@@ -36,6 +36,7 @@ prise est utilisée, par quoi, à quelle vitesse et avec quelle puissance**.
 - **Alimentation** : puissance tirée du chargeur, recharge de la batterie, consommation du PC mesurée sur batterie, capacité et tension de la batterie.
 - **Temps réel** : un appareil apparaît dès qu'on le branche et disparaît dès qu'on le retire. Le journal d'activité garde la trace de chaque branchement.
 - **Discret** : fermer la fenêtre la range près de l'horloge. PrimaPorts continue de veiller et envoie une notification Windows à chaque branchement.
+- **À votre style** : six styles prêts à l'emploi (Prima, Bureau, Néon, Rétro, Bonbon, Nuit) ou un réglage fin : mode clair, sombre ou automatique, 8 couleurs d'accent ou une couleur libre, 4 ambiances, 4 packs d'icônes (Contour, Duo, Couleurs, Emoji), 4 logos (aussi pour l'icône près de l'horloge), coins, densité et police.
 - **Bilingue** : interface en français et en anglais, selon la langue de Windows ou au choix.
 - **Léger** : une analyse complète prend environ 0,4 seconde ; la fenêtre ne se redessine pas quand elle est cachée.
 - **Pratique** : lancement au démarrage de Windows, export en CSV, JSON ou texte, recherche rapide (`Ctrl K`), thème clair ou sombre, interface qui s'adapte à la taille de l'écran.
@@ -43,6 +44,11 @@ prise est utilisée, par quoi, à quelle vitesse et avec quelle puissance**.
 <div align="center">
   <img src="docs/screenshot-details.png" alt="Détail d'un appareil : prise utilisée, vitesse négociée et puissance demandée" width="88%">
   <br><sub>Le détail d'un appareil : prise, vitesse, puissance, identifiants.</sub>
+</div>
+
+<div align="center">
+  <img src="docs/screenshot-customize.png" alt="Panneau Personnaliser : styles prêts à l'emploi, mode, couleur d'accent, ambiance" width="60%">
+  <br><sub>Le panneau « Personnaliser » : styles prêts à l'emploi, couleurs, packs d'icônes et de logo.</sub>
 </div>
 
 ## Installation
@@ -63,6 +69,7 @@ prise est utilisée, par quoi, à quelle vitesse et avec quelle puissance**.
 | Indiquer la puissance du chargeur | Panneau Alimentation → *Indiquer sa puissance* |
 | Mesurer la consommation du PC | Débrancher le chargeur une dizaine de secondes |
 | Passer du français à l'anglais | Bouton **FR / EN** en haut à droite |
+| Changer de style, de couleurs, d'icônes ou de logo | Bouton palette en haut à droite, ou menu **…** → *Personnaliser l'apparence* |
 | Exporter, lancer au démarrage | Menu **…** en haut à droite |
 | Réanalyser · Rechercher · Zoom | `F5` · `Ctrl K` · `Ctrl +` / `Ctrl -` / `Ctrl 0` |
 | Quitter vraiment | Clic droit sur l'icône près de l'horloge → *Quitter* |
@@ -122,5 +129,6 @@ npm test
 | `collector/UsbTopology.cs` | Lecture des contrôleurs USB : prises, USB‑C, vitesse, puissance. |
 | `collector/worker.ps1` · `watcher.ps1` | Collecteur gardé actif (il reçoit le code ci-dessus depuis l'application) et écoute des événements de branchement. |
 | `ui/privacy.js` | Exports anonymes. |
+| `ui/style.js` | Personnalisation : styles prêts à l'emploi, couleurs, ambiances, packs d'icônes et de logos. |
 | `test/` | Tests (`npm test`). |
 | `build/` | Icônes et script qui les génère (`python build/make-icons.py`). |
