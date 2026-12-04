@@ -55,6 +55,13 @@ pub async fn refresh(s: State<'_, SharedState>) -> Res<Snapshot> {
     blocking(move || shared.worker.refresh_wait()).await?
 }
 
+/// Débit en direct : compteurs de toutes les connexions réseau. L'interface l'appelle chaque seconde, seulement
+/// quand la fenêtre est affichée (cachée, elle est détruite : rien ne tourne).
+#[tauri::command]
+pub async fn net_stats() -> Res<Vec<primaports_core::collect::system::NetSample>> {
+    blocking(primaports_core::collect::system::net_samples).await
+}
+
 #[tauri::command]
 pub fn set_charger(app: AppHandle, s: State<'_, SharedState>, w: Option<f64>) -> Res<Option<f64>> {
     let r = s.engine.lock().unwrap().set_charger(w).map_err(err)?;

@@ -47,6 +47,8 @@ GLYPHS['wireless-display'] = GLYPHS.wireless;
 GLYPHS['ethernet-usb'] = GLYPHS.ethernet;
 GLYPHS['dp-usb4'] = GLYPHS['usb-c'];
 GLYPHS['usb-display'] = GLYPHS['usb-a'];
+GLYPHS.wifi = GLYPHS.wireless;
+GLYPHS.cellular = '<path d="M8 17v-2.5M13 17v-5M18 17v-7.5M23 17V7"/>';
 const icon = (n, cls = '') => `<svg viewBox="0 0 24 24" class="${cls}" aria-hidden="true">${ICONS[n] || ICONS.usb}</svg>`;
 const glyph = t => `<svg viewBox="0 0 34 22" aria-hidden="true">${GLYPHS[t] || GLYPHS.video}</svg>`;
 // Tuile d'un type d'appareil, selon le pack d'icônes choisi (ou imposé, pour les aperçus)
@@ -119,6 +121,7 @@ function render() {
   if (state.renaming && document.querySelector('.rename-form')) state.devicesDirty = true;   // saisie en cours : on attend
   else renderDevices(s);
   renderPower(s.power || {});
+  syncNetPolling();
 }
 
 function renderPorts(s) {
@@ -162,6 +165,8 @@ function renderSockets(s) {
       power: d.watts ? L.t('ports.toBattery', { w: L.num(d.watts) }) : L.t('ports.ac'),
       jack: L.t('ports.analog'),
       ethernet: d.speedMbps ? L.rate(d.speedMbps) : L.t('ports.wired'),
+      wifi: [infoOf(d, 'ssid'), infoOf(d, 'signal') != null && `${infoOf(d, 'signal')} %`].filter(Boolean).join(' · ') || L.t('ports.wireless'),
+      cellular: d.speedMbps ? L.rate(d.speedMbps) : L.t('ports.wireless'),
       thunderbolt: L.t('cat.dock'),
     }[d.portType] || L.t('ports.videoOut');
     tiles.push({ type: d.portType, label: L.portLabel({ type: d.portType }), sub, device: d });
@@ -216,6 +221,7 @@ function row(d) {
   const tip = adviceForDevice(d.id);
   const tipText = tip ? adviceText(tip).text : '';
   const facts = [`<span class="chip port">${glyph(d.portType || (d.connection === 'usb' ? 'usb-a' : 'video'))}${esc(portName(d))}</span>`];
+  if (d.category === 'network') facts.push(liveChip(d));
   if (d.speedMbps && d.category !== 'network') {
     facts.push(tip?.kind === 'speed'
       ? `<span class="chip soft warn" title="${esc(tipText)}">${icon('warn')}${esc(L.rate(d.speedMbps))}</span>`
@@ -239,8 +245,85 @@ function row(d) {
     </button>
     <div class="details"><dl>
       ${rows.map(([k, v, mono, cls]) => `<div class="${cls || ''}"><dt>${esc(k)}</dt><dd${mono ? ' class="mono"' : ''}>${esc(v)}</dd></div>`).join('')}
-    </dl>${actions(d)}</div>
+    </dl>${d.category === 'network' ? `<div class="traffic" data-spark="${esc(d.id)}">${trafficHtml(d.id)}</div>` : ''}${actions(d)}</div>
   </div>`;
+}
+
+// ------------------------------------------------------------------ débit en direct
+// Les compteurs de chaque connexion sont relevés toutes les secondes, seulement quand la fenêtre est affichée ;
+// le débit est l'écart entre deux relevés. Une minute d'historique par connexion, pour le graphique de la fiche.
+const NET_SPAN = 60;
+const net = new Map();   // id → { last: { t, rx, tx }, down: [bit/s], up: [bit/s], signal }
+let netTimer = null, netBusy = false;
+const infoOf = (d, key) => { const x = (d.info || []).find(([k]) => k === key); return x ? x[1] : null; };
+const netWanted = () => !document.hidden && typeof api.netStats === 'function' && !!state.snap && state.snap.devices.some(d => d.category === 'network');
+function syncNetPolling() {
+  const want = netWanted();
+  if (want && !netTimer) { netTimer = setInterval(pollNet, 1000); pollNet(); }
+  else if (!want && netTimer) { clearInterval(netTimer); netTimer = null; net.clear(); }   // au retour, on repart de zéro
+}
+async function pollNet() {
+  if (netBusy) return;
+  netBusy = true;
+  try {
+    const samples = await api.netStats();
+    const now = performance.now();
+    for (const x of samples) {
+      let n = net.get(x.id);
+      if (!n) net.set(x.id, n = { last: null, down: [], up: [] });
+      const dt = n.last ? (now - n.last.t) / 1000 : 0;
+      // Compteurs remis à zéro (carte réactivée) : on attend le relevé suivant
+      if (n.last && dt > 0.2 && x.rx >= n.last.rx && x.tx >= n.last.tx) {
+        n.down.push((x.rx - n.last.rx) * 8 / dt);
+        n.up.push((x.tx - n.last.tx) * 8 / dt);
+        if (n.down.length > NET_SPAN) { n.down.shift(); n.up.shift(); }
+      }
+      n.last = { t: now, rx: x.rx, tx: x.tx };
+      n.signal = x.signal;
+    }
+    for (const id of [...net.keys()]) if (!samples.some(x => x.id === id)) net.delete(id);
+    paintNet();
+  } catch { /* relevé manqué : le suivant comblera */ }
+  finally { netBusy = false; }
+}
+function liveText(id) {
+  const n = net.get(id);
+  return n && n.down.length ? `↓ ${L.bitrate(n.down.at(-1))}  ↑ ${L.bitrate(n.up.at(-1))}` : '';
+}
+function liveChip(d) {
+  const text = liveText(d.id) || (d.speedMbps ? L.rate(d.speedMbps) : '');
+  return `<span class="chip soft live" data-live="${esc(d.id)}" title="${esc(L.t('net.live'))}">${esc(text)}</span>`;
+}
+// Graphique de la dernière minute : reçu en aplat, envoyé en trait ; légende avec la pointe et le signal Wi‑Fi
+function trafficHtml(id) {
+  const n = net.get(id);
+  if (!n || !n.down.length) return `<p class="traffic-wait">${esc(L.t('net.wait'))}</p>`;
+  const peak = Math.max(...n.down, ...n.up);
+  const max = Math.max(peak, 64e3) * 1.1, W = 120, H = 40, step = W / (NET_SPAN - 1);
+  const pts = list => list.map((v, i) => `${(W - (list.length - 1 - i) * step).toFixed(2)},${(H - v / max * H).toFixed(2)}`);
+  const down = pts(n.down), up = pts(n.up);
+  const x0 = (W - (n.down.length - 1) * step).toFixed(2);
+  const legend = [
+    `<span class="key down"></span>${esc(L.t('net.down'))} <b>${esc(L.bitrate(n.down.at(-1)))}</b>`,
+    `<span class="key up"></span>${esc(L.t('net.up'))} <b>${esc(L.bitrate(n.up.at(-1)))}</b>`,
+    `${esc(L.t('net.peak'))} <b>${esc(L.bitrate(peak))}</b>`,
+    n.signal != null ? `${esc(L.t('info.signal'))} <b>${esc(L.signal(n.signal))}</b>` : '',
+  ].filter(Boolean);
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(L.t('net.graph'))}">
+      <path class="down" d="M${x0},${H} L${down.join(' L')} L${W},${H} Z"/>
+      <polyline class="up" points="${up.join(' ')}"/>
+    </svg>
+    <p class="traffic-legend">${legend.map(x => `<span>${x}</span>`).join('')}</p>`;
+}
+// Mise à jour sur place : seulement les puces de débit et les graphiques des fiches ouvertes
+function paintNet() {
+  for (const el of document.querySelectorAll('[data-live]')) {
+    const text = liveText(el.dataset.live);
+    if (text && el.textContent !== text) el.textContent = text;
+  }
+  for (const el of document.querySelectorAll('[data-spark]')) {
+    if (el.closest('.dev')?.getAttribute('aria-expanded') === 'true') el.innerHTML = trafficHtml(el.dataset.spark);
+  }
 }
 
 // Station d'accueil : « 2 écrans · 3 appareils »
@@ -267,7 +350,7 @@ function actions(d) {
   const muted = isMuted(d.id), ejecting = state.ejecting.has(d.id);
   return `<div class="actions">
     <button class="act" type="button" data-rename>${icon('pencil')}${esc(L.t('act.rename'))}</button>
-    <button class="act" type="button" data-mute aria-pressed="${muted}">${icon(muted ? 'bell' : 'bellOff')}${esc(L.t(muted ? 'act.unmute' : 'act.mute'))}</button>
+    ${d.connection === 'wifi' || d.connection === 'cellular' ? '' /* jamais notifiés */ : `<button class="act" type="button" data-mute aria-pressed="${muted}">${icon(muted ? 'bell' : 'bellOff')}${esc(L.t(muted ? 'act.unmute' : 'act.mute'))}</button>`}
     ${d.category === 'storage' && d.eject ? `<button class="act" type="button" data-eject ${ejecting ? 'disabled' : ''}>${icon('eject')}${esc(L.t(ejecting ? 'act.ejecting' : 'act.eject'))}</button>` : ''}
   </div>`;
 }
@@ -423,7 +506,7 @@ api.onSnapshot(({ snapshot, events }) => {
   }
   render();
 });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && state.dirty) render(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && state.dirty) render(); syncNetPolling(); });
 
 // ------------------------------------------------------------------ exports
 const sorted = s => s.devices.slice().sort((a, b) => ORDER.indexOf(a.category) - ORDER.indexOf(b.category) || L.deviceName(a).localeCompare(L.deviceName(b), L.locale));
@@ -939,7 +1022,7 @@ function mapSlots(s) {
     slots.set(p.id, { key: p.id, type: p.type, short: shortLabel(p.type, p), label: L.portLabel(p), who, device, used: !!(device || p.link), warn: portWarns(p.id, s) });
   }
   for (const d of s.devices) {
-    if (!d.portType || d.portRef || d.dock || d.portType === 'bluetooth' || d.portType === 'usb-display') continue;
+    if (!d.portType || d.portRef || d.dock || ['bluetooth', 'usb-display', 'wifi', 'cellular'].includes(d.portType)) continue;
     const key = 'type:' + d.portType;
     if (!slots.has(key)) slots.set(key, { key, type: d.portType, short: shortLabel(d.portType), label: L.portLabel({ type: d.portType }), who: L.deviceName(d), device: d, used: true });
   }

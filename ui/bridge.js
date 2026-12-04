@@ -8,6 +8,7 @@
   window.primaports = Object.freeze({
     getState: () => invoke('get_state'),
     refresh: () => invoke('refresh'),
+    netStats: () => invoke('net_stats'),
     setCharger: w => invoke('set_charger', { w }),
     clearHistory: () => invoke('clear_history'),
     setOpenAtLogin: on => invoke('set_open_at_login', { on: !!on }),

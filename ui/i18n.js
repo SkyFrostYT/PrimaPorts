@@ -82,7 +82,7 @@
       'cat.storage': 'Stockage', 'cat.display': 'Écran', 'cat.keyboard': 'Clavier', 'cat.mouse': 'Souris', 'cat.gamepad': 'Manette', 'cat.audio': 'Audio',
       'cat.camera': 'Caméra', 'cat.phone': 'Téléphone', 'cat.network': 'Réseau', 'cat.printer': 'Imprimante', 'cat.power': 'Alimentation',
       'cat.usb': 'Périphérique',
-      'name.charger': 'Chargeur secteur',
+      'name.charger': 'Chargeur secteur', 'name.usbTether': 'Partage de connexion du téléphone (USB)',
       'name.dock': 'Station d’accueil USB‑C', 'name.dockUsb': 'Station d’accueil USB', 'name.dockTb': 'Station d’accueil Thunderbolt',
       'name.adapter': 'Adaptateur multiport USB‑C', 'cat.dock': 'Station d’accueil', 'port.thunderbolt': 'Thunderbolt',
       'info.dock': 'Branché sur', 'info.contents': 'Contenu', 'info.controller': 'Contrôleur USB',
@@ -92,7 +92,8 @@
       'dock.displays': '{n} écran', 'dock.displaysMany': '{n} écrans', 'dock.devices': '{n} appareil', 'dock.devicesMany': '{n} appareils',
       'dock.empty': 'Rien de branché dessus', 'dock.noPort': 'Prise Thunderbolt du PC',
       'port.n': ' n°{n}', 'port.power': "Prise d'alimentation", 'port.jack': 'Jack 3,5 mm', 'port.ethernet': 'Ethernet (RJ45)',
-      'port.ethernet-usb': 'Ethernet (USB)', 'port.wireless-display': 'Écran sans fil', 'port.video': 'Vidéo', 'port.ac': 'Secteur',
+      'port.ethernet-usb': 'Ethernet (USB)', 'port.wifi': 'Wi‑Fi', 'port.cellular': 'Réseau mobile', 'port.usb-tether': 'Partage de connexion (USB)',
+      'port.bluetooth-pan': 'Partage de connexion (Bluetooth)', 'port.wireless-display': 'Écran sans fil', 'port.video': 'Vidéo', 'port.ac': 'Secteur',
       'port.upTo': 'jusqu’à {v}', 'port.atLeast': '{v} ou plus',
       'info.port': 'Prise', 'info.speed': 'Vitesse négociée', 'info.power': 'Puissance demandée', 'info.powerValue': '{w} W max ({ma} mA sous 5 V)',
       'info.selfPowered': 'Alimentation propre (secteur ou batterie)', 'info.battery': 'Batterie', 'info.usbId': 'Identifiant',
@@ -103,7 +104,11 @@
       'info.model': 'Modèle', 'info.diagonal': 'Diagonale', 'info.made': 'Fabriqué', 'info.madeValue': '{year}, semaine {week}',
       'info.note': 'Remarque', 'info.note.usbc-dp': 'Via la prise USB‑C (DisplayPort alternatif) ou un port DisplayPort',
       'info.btAddress': 'Adresse', 'info.audio': 'Audio', 'info.role': 'Rôle', 'info.role.in': 'Entrée (micro)', 'info.role.out': 'Sortie',
-      'info.iface': 'Interface', 'info.mac': 'Adresse MAC', 'info.rate': 'Débit', 'info.charge': 'Recharge de la batterie',
+      'info.iface': 'Interface', 'info.mac': 'Adresse MAC', 'info.rate': 'Vitesse de la liaison',
+      'info.ssid': 'Réseau Wi‑Fi', 'info.signal': 'Signal', 'info.signal.4': 'excellent', 'info.signal.3': 'bon', 'info.signal.2': 'moyen', 'info.signal.1': 'faible',
+      'info.wifiGen': 'Norme', 'info.band': 'Bande', 'info.channel': 'Canal', 'info.txRate': 'Vitesse de la liaison (envoi)',
+      'net.live': 'Débit en direct', 'net.down': 'Reçu', 'net.up': 'Envoyé', 'net.peak': 'Pointe sur une minute', 'net.wait': 'Mesure du débit…',
+      'net.graph': 'Débit reçu et envoyé sur la dernière minute', 'info.charge': 'Recharge de la batterie',
       'info.charge.full': 'Batterie pleine, maintien', 'info.windowsId': 'Identifiant Windows',
       'size.units': ['o', 'Ko', 'Mo', 'Go', 'To'],
       'tray.open': 'Ouvrir PrimaPorts', 'tray.refresh': 'Réanalyser', 'tray.login': 'Lancer au démarrage de Windows', 'tray.quit': 'Quitter',
@@ -228,7 +233,7 @@
       'cat.storage': 'Storage', 'cat.display': 'Display', 'cat.keyboard': 'Keyboard', 'cat.mouse': 'Mouse', 'cat.gamepad': 'Controller', 'cat.audio': 'Audio',
       'cat.camera': 'Camera', 'cat.phone': 'Phone', 'cat.network': 'Network', 'cat.printer': 'Printer', 'cat.power': 'Power',
       'cat.usb': 'Device',
-      'name.charger': 'AC charger',
+      'name.charger': 'AC charger', 'name.usbTether': 'Phone tethering (USB)',
       'name.dock': 'USB‑C dock', 'name.dockUsb': 'USB dock', 'name.dockTb': 'Thunderbolt dock',
       'name.adapter': 'USB‑C multiport adapter', 'cat.dock': 'Dock', 'port.thunderbolt': 'Thunderbolt',
       'info.dock': 'Plugged into', 'info.contents': 'Contents', 'info.controller': 'USB controller',
@@ -238,7 +243,8 @@
       'dock.displays': '{n} display', 'dock.displaysMany': '{n} displays', 'dock.devices': '{n} device', 'dock.devicesMany': '{n} devices',
       'dock.empty': 'Nothing plugged in', 'dock.noPort': 'PC Thunderbolt port',
       'port.n': ' #{n}', 'port.power': 'Power input', 'port.jack': '3.5 mm jack', 'port.ethernet': 'Ethernet (RJ45)',
-      'port.ethernet-usb': 'Ethernet (USB)', 'port.wireless-display': 'Wireless display', 'port.video': 'Video', 'port.ac': 'Mains power',
+      'port.ethernet-usb': 'Ethernet (USB)', 'port.wifi': 'Wi‑Fi', 'port.cellular': 'Mobile network', 'port.usb-tether': 'Tethering (USB)',
+      'port.bluetooth-pan': 'Tethering (Bluetooth)', 'port.wireless-display': 'Wireless display', 'port.video': 'Video', 'port.ac': 'Mains power',
       'port.upTo': 'up to {v}', 'port.atLeast': '{v} or more',
       'info.port': 'Port', 'info.speed': 'Negotiated speed', 'info.power': 'Requested power', 'info.powerValue': '{w} W max ({ma} mA at 5 V)',
       'info.selfPowered': 'Self-powered (mains or battery)', 'info.battery': 'Battery', 'info.usbId': 'Identifier',
@@ -249,7 +255,11 @@
       'info.model': 'Model', 'info.diagonal': 'Diagonal', 'info.made': 'Manufactured', 'info.madeValue': '{year}, week {week}',
       'info.note': 'Note', 'info.note.usbc-dp': 'Through the USB‑C port (DisplayPort Alt Mode) or a DisplayPort port',
       'info.btAddress': 'Address', 'info.audio': 'Audio', 'info.role': 'Role', 'info.role.in': 'Input (microphone)', 'info.role.out': 'Output',
-      'info.iface': 'Interface', 'info.mac': 'MAC address', 'info.rate': 'Link speed', 'info.charge': 'Battery charging',
+      'info.iface': 'Interface', 'info.mac': 'MAC address', 'info.rate': 'Link speed',
+      'info.ssid': 'Wi‑Fi network', 'info.signal': 'Signal', 'info.signal.4': 'excellent', 'info.signal.3': 'good', 'info.signal.2': 'fair', 'info.signal.1': 'weak',
+      'info.wifiGen': 'Standard', 'info.band': 'Band', 'info.channel': 'Channel', 'info.txRate': 'Link speed (upload)',
+      'net.live': 'Live throughput', 'net.down': 'Received', 'net.up': 'Sent', 'net.peak': 'Peak over one minute', 'net.wait': 'Measuring throughput…',
+      'net.graph': 'Received and sent throughput over the last minute', 'info.charge': 'Battery charging',
       'info.charge.full': 'Battery full, maintaining', 'info.windowsId': 'Windows identifier',
       'size.units': ['B', 'KB', 'MB', 'GB', 'TB'],
       'tray.open': 'Open PrimaPorts', 'tray.refresh': 'Rescan', 'tray.login': 'Start with Windows', 'tray.quit': 'Quit',
@@ -319,6 +329,15 @@
       return `${Number(v).toLocaleString(S.locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} ${S['size.units'][i]}`;
     };
     const rate = mbps => mbps >= 1000 ? `${num(mbps / 1000)} Gbit/s` : `${num(mbps)} Mbit/s`;
+    // Débit mesuré, en bits par seconde : « 850 kbit/s », « 12,4 Mbit/s »
+    const bitrate = bps => {
+      if (!(bps > 0)) return `0 kbit/s`;
+      if (bps < 1e6) return `${num(bps / 1e3, bps < 1e4 ? 1 : 0)} kbit/s`;
+      if (bps < 1e9) return `${num(bps / 1e6, bps < 1e8 ? 1 : 0)} Mbit/s`;
+      return `${num(bps / 1e9, 2)} Gbit/s`;
+    };
+    const signal = v => `${v} % · ${t('info.signal.' + (v >= 80 ? 4 : v >= 60 ? 3 : v >= 40 ? 2 : 1))}`;
+    const WIFI_IEEE = { 4: 'n', 5: 'ac', 6: 'ax', 7: 'be' };
     const usbGen = mbps => mbps >= 5000 ? 'USB 3' : mbps >= 480 ? 'USB 2.0' : 'USB 1.1';
     const speed = mbps => `${usbGen(mbps)} · ${rate(mbps)}`;
 
@@ -404,6 +423,11 @@
           case 'charge': rows.push([t('info.charge'), v === 'full' ? t('info.charge.full') : `${num(v)} W`]); break;
           case 'audio': audio.push(v); break;
           case 'via': if (!host) rows.push([t('info.via'), String(v)]); break;   // la station suffit
+          case 'signal': rows.push([t('info.signal'), signal(v)]); break;
+          // Wi‑Fi 6 sur la bande des 6 GHz : « Wi‑Fi 6E »
+          case 'wifiGen': rows.push([t('info.wifiGen'), `Wi‑Fi ${v}${v === 6 && (d.info || []).some(([k, b]) => k === 'band' && b === '6') ? 'E' : ''}` + (WIFI_IEEE[v] ? ` (802.11${WIFI_IEEE[v]})` : '')]); break;
+          case 'band': rows.push([t('info.band'), `${v === '2.4' ? num(2.4) : v} GHz`]); break;
+          case 'txRate': rows.push([t('info.txRate'), rate(v)]); break;
           default: rows.push([t('info.' + k), String(v), k === 'mac' || k === 'btAddress']);
         }
       }
@@ -412,7 +436,7 @@
       return rows;
     }
 
-    return { lang, locale: S.locale, t, num, size, rate, speed, portLabel, portStandard, connLabel, deviceName, originalName, category, infoRows, advice, error };
+    return { lang, locale: S.locale, t, num, size, rate, bitrate, signal, speed, portLabel, portStandard, connLabel, deviceName, originalName, category, infoRows, advice, error };
   }
 
   return { create, resolve, languages: ['fr', 'en'], keys: lang => Object.keys(STRINGS[lang] || {}) };

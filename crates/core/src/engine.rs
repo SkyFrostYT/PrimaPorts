@@ -378,6 +378,12 @@ impl Engine {
 
 /// Branchements et débranchements entre deux collectes. L'événement garde de quoi afficher la prise dans
 /// n'importe quelle langue, même après débranchement.
+/// Connexions sans fil au réseau (Wi‑Fi, 4G/5G) : elles vont et viennent seules (veille, changement de réseau),
+/// ce n'est pas un branchement. Ni événement, ni notification, ni ligne dans le journal.
+fn quiet(d: &crate::model::Device) -> bool {
+    matches!(d.connection.as_str(), "wifi" | "cellular")
+}
+
 pub fn diff(prev: &Snapshot, next: &Snapshot) -> Vec<Value> {
     let before: HashSet<&str> = prev.devices.iter().map(|d| d.id.as_str()).collect();
     let after: HashSet<&str> = next.devices.iter().map(|d| d.id.as_str()).collect();
@@ -403,8 +409,8 @@ pub fn diff(prev: &Snapshot, next: &Snapshot) -> Vec<Value> {
         }
         e
     };
-    let mut out: Vec<Value> = next.devices.iter().filter(|d| !before.contains(d.id.as_str())).map(|d| ev("added", d)).collect();
-    out.extend(prev.devices.iter().filter(|d| !after.contains(d.id.as_str())).map(|d| ev("removed", d)));
+    let mut out: Vec<Value> = next.devices.iter().filter(|d| !quiet(d) && !before.contains(d.id.as_str())).map(|d| ev("added", d)).collect();
+    out.extend(prev.devices.iter().filter(|d| !quiet(d) && !after.contains(d.id.as_str())).map(|d| ev("removed", d)));
     out
 }
 
@@ -516,5 +522,18 @@ mod tests {
         assert_eq!(e.eject_target("USBSTOR\\DISK\\1").as_deref(), Ok("USB\\VID_0781&PID_5581\\4C53"));
         assert_eq!(e.eject_target("M"), Err("eject-unknown"), "une souris ne s'éjecte pas");
         assert_eq!(e.eject_target("INVENTE"), Err("eject-unknown"));
+    }
+
+    #[test]
+    fn wifi_et_reseau_mobile_sans_evenement() {
+        let mut wifi = dev("NET:{W}");
+        wifi.connection = "wifi".into();
+        let mut cell = dev("NET:{C}");
+        cell.connection = "cellular".into();
+        let mut tether = dev("NET:{T}");
+        tether.connection = "usb-tether".into();
+        let ev = diff(&snap(vec![]), &snap(vec![wifi, cell, tether]));
+        assert_eq!(ev.len(), 1, "seul le partage de connexion par câble est un branchement");
+        assert_eq!(ev[0]["id"], "NET:{T}");
     }
 }

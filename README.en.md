@@ -30,6 +30,7 @@ window: one glance tells you **which port is in use, by what, at what speed and 
 ## Features
 
 - **PC ports**: every occupied port (USB‑A, USB‑C, HDMI, DisplayPort, audio jack, Ethernet, Bluetooth, power) with the device plugged into it.
+- **Live network**: every connection (Ethernet, Wi‑Fi, 4G/5G, phone tethering over USB or Bluetooth) with its received and sent throughput, updated every second, and a one-minute graph in its details. For Wi‑Fi: network name, signal, standard (Wi‑Fi 5, 6, 6E, 7), band and channel.
 - **Docks**: a USB‑C dock (Lenovo, Dell, HP, generic…), USB dock (DisplayLink) or Thunderbolt dock shows up as a single device, with its displays, its Ethernet and whatever is plugged into it listed underneath. One notification when it is plugged in or unplugged.
 - **Connected devices**: mice, keyboards, USB drives and disks, displays, headsets, phones… with the exact port, the negotiated speed (12 Mbit/s, 480 Mbit/s, 5 Gbit/s…) and the power each USB device requests.
 - **Tips**: PrimaPorts flags a device running slower than it could (SSD on a USB 2 port, slow hub or cable) and suggests a faster free port, and a port asked for more power than it guarantees (unpowered hub full of drives).
@@ -104,9 +105,10 @@ Before sharing an export on a forum, tick **Anonymous exports** in the **…** m
 - On AC power, Windows only measures the battery charging rate, so the PC's consumption is **estimated** from measurements taken on battery.
 - Only USB ports are known in advance. An HDMI, audio jack or Ethernet port only appears while it is in use.
 - With a USB‑C to HDMI adapter, Windows often reports "DisplayPort".
-- A display connected over USB‑C is linked to its port when Windows gives a hint (the display's USB hub, a "Billboard" device). Without any hint, it stays listed as "DisplayPort". Windows does not report the power exchanged over USB Power Delivery.
+- A display connected over USB‑C is linked to its port when Windows gives a reliable hint (the display's USB hub, a device from its maker or bearing its model name, a "Billboard" device alone on the port). Without a hint, it stays listed as "DisplayPort"; with a dock plugged in, PrimaPorts says it may be on the dock or straight into the PC, because Windows does not say which port carries the picture. Windows does not report the power exchanged over USB Power Delivery.
 - A dock is recognized by what it contains beyond a plain hub (a "Billboard" device for video, a network adapter, a DisplayLink adapter). A Thunderbolt 3 dock has its own USB controller: PrimaPorts no longer counts its ports as the PC's, but cannot always tell which Thunderbolt port of the PC it is plugged into. Windows does not say whether the dock is charging the PC.
 - Speed tips rely on what Windows knows about the device (read from its USB descriptors). Power tips compare the declared maximum with what a port guarantees (2.5 W on USB 2, 4.5 W on USB 3, 7.5 W on USB‑C): many ports supply more, hence the cautious wording.
+- Live throughput is only measured while the window is open (one read of the Windows counters per second): with the window closed, nothing runs. Wi‑Fi and 4G/5G trigger neither notifications nor history entries, since they connect on their own (waking from sleep, changing networks). The Wi‑Fi network name is removed from anonymous exports.
 - When in doubt, the JSON export (**…** menu) includes a `diagnostic` section with raw port and display data.
 
 ## Building from source

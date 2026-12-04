@@ -6,14 +6,14 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  // Détails retirés : numéros de série, adresses matérielles
-  const SENSITIVE = new Set(['serial', 'mac', 'btAddress']);
+  // Détails retirés : numéros de série, adresses matérielles, nom du réseau Wi‑Fi (souvent celui du foyer)
+  const SENSITIVE = new Set(['serial', 'mac', 'btAddress', 'ssid']);
 
   /**
    * Copie anonymisée d'un instantané.
    * - nom du PC remplacé par « PC » ;
    * - identifiants Windows (qui contiennent souvent un numéro de série) remplacés par device-1, port-1… ;
-   * - numéros de série, adresses MAC et Bluetooth retirés, noms de volumes effacés ;
+   * - numéros de série, adresses MAC et Bluetooth, nom du réseau Wi‑Fi retirés, noms de volumes effacés ;
    * - appareils Bluetooth : leur nom (souvent « iPhone de Prénom ») et celui de leur audio remplacés par bluetoothName(d) ;
    * - noms des appareils vus derrière un hub (link.parts) retirés ;
    * - surnoms donnés aux appareils retirés ; données de diagnostic réduites à ce qui ne désigne pas un appareil précis.

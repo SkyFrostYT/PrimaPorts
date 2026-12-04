@@ -16,6 +16,7 @@ pub const STRINGS: &[(&str, &str, &str)] = &[
     ("ev.removed", "Débranché", "Unplugged"),
     ("name.charger", "Chargeur secteur", "AC charger"),
     ("name.dock", "Station d’accueil USB‑C", "USB‑C dock"),
+    ("name.usbTether", "Partage de connexion du téléphone (USB)", "Phone tethering (USB)"),
     ("name.dockUsb", "Station d’accueil USB", "USB dock"),
     ("name.dockTb", "Station d’accueil Thunderbolt", "Thunderbolt dock"),
     ("name.adapter", "Adaptateur multiport USB‑C", "USB‑C multiport adapter"),

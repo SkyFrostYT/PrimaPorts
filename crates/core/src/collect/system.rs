@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use windows_sys::Win32::Devices::Display::*;
 use windows_sys::Win32::Foundation::*;
 use windows_sys::Win32::NetworkManagement::IpHelper::{FreeMibTable, GetIfTable2, MIB_IF_TABLE2};
+use windows_sys::Win32::NetworkManagement::WiFi::*;
 use windows_sys::Win32::Storage::FileSystem::*;
 use windows_sys::Win32::System::Ioctl::*;
 use windows_sys::Win32::System::Power::*;
@@ -126,7 +127,15 @@ pub fn battery() -> Option<Battery> {
     Some(b)
 }
 
-// ------------------------------------------------------------------ réseau filaire
+// ------------------------------------------------------------------ réseau (toutes les connexions)
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum NetKind {
+    Wired,
+    Wifi,
+    Cellular,
+    Bluetooth,
+}
+
 pub struct Adapter {
     pub guid: String,
     pub alias: String,
@@ -134,6 +143,23 @@ pub struct Adapter {
     pub mac: String,
     pub mbps: f64,
     pub pnp: String,
+    pub kind: NetKind,
+    pub wifi: Option<Wifi>,
+}
+
+/// Connexion Wi‑Fi en cours (API Wi‑Fi de Windows)
+#[derive(Clone, Default, Debug)]
+pub struct Wifi {
+    pub ssid: String,
+    /// Qualité du signal, 0 à 100
+    pub signal: u32,
+    /// Norme : 4 (802.11n), 5 (ac), 6 (ax), 7 (be) ; 0 si plus ancienne
+    pub generation: u32,
+    pub channel: u32,
+    /// Fréquence centrale du canal, en MHz
+    pub mhz: u32,
+    pub rx_mbps: f64,
+    pub tx_mbps: f64,
 }
 
 fn guid_string(g: &windows_sys::core::GUID) -> String {
@@ -143,9 +169,30 @@ fn guid_string(g: &windows_sys::core::GUID) -> String {
     )
 }
 
-/// Cartes réseau physiques avec un câble branché (le Wi‑Fi, le Bluetooth et la 4G/5G sont exclus)
-pub fn wired_adapters() -> Vec<Adapter> {
+/// Nature d'une interface réseau matérielle connectée, ou None si elle ne compte pas (virtuelle, filtre, débranchée).
+/// NdisPhysicalMedium : 1 et 9 Wi‑Fi, 8 réseau mobile, 10 Bluetooth ; IfType 71 Wi‑Fi, 243 et 244 réseau mobile.
+fn net_kind(r: &windows_sys::Win32::NetworkManagement::IpHelper::MIB_IF_ROW2) -> Option<NetKind> {
+    let flags = r.InterfaceAndOperStatusFlags._bitfield;
+    let (hardware, filter, connector) = (flags & 1 != 0, flags & 2 != 0, flags & 4 != 0);
+    // MediaConnectStateConnected = 1
+    if !hardware || filter || r.MediaConnectState != 1 {
+        return None;
+    }
+    let kind = match (r.PhysicalMediumType, r.Type) {
+        (1 | 9, _) | (_, 71) => NetKind::Wifi,
+        (8, _) | (_, 243 | 244) => NetKind::Cellular,
+        (10, _) => NetKind::Bluetooth,
+        _ => NetKind::Wired,
+    };
+    // Une carte filaire sans prise physique est virtuelle (VPN, machine virtuelle…)
+    (connector || kind != NetKind::Wired).then_some(kind)
+}
+
+/// Toutes les connexions réseau actives du PC : câble Ethernet (carte du PC, adaptateur USB, partage de connexion
+/// d'un téléphone en USB), Wi‑Fi, réseau mobile (4G/5G), partage de connexion Bluetooth
+pub fn network_adapters() -> Vec<Adapter> {
     let mut out = Vec::new();
+    let wlan = Wlan::open();
     unsafe {
         let mut table: *mut MIB_IF_TABLE2 = std::ptr::null_mut();
         if GetIfTable2(&mut table) != ERROR_SUCCESS || table.is_null() {
@@ -154,17 +201,16 @@ pub fn wired_adapters() -> Vec<Adapter> {
         let n = (*table).NumEntries as usize;
         let rows = std::slice::from_raw_parts((*table).Table.as_ptr(), n);
         for r in rows {
-            let flags = r.InterfaceAndOperStatusFlags._bitfield;
-            let (hardware, filter, connector) = (flags & 1 != 0, flags & 2 != 0, flags & 4 != 0);
-            // MediaConnectStateConnected = 1 ; NdisPhysicalMedium : 8 WWAN, 9 Wi‑Fi, 10 Bluetooth
-            if !hardware || filter || !connector || r.MediaConnectState != 1 || matches!(r.PhysicalMediumType, 8..=10) {
+            let Some(kind) = net_kind(r) else { continue };
+            let guid = guid_string(&r.InterfaceGuid);
+            if out.iter().any(|a: &Adapter| a.guid == guid) {
                 continue;
             }
-            let guid = guid_string(&r.InterfaceGuid);
             let mac = r.PermanentPhysicalAddress[..(r.PhysicalAddressLength as usize).min(32)].iter().map(|b| format!("{b:02X}")).collect::<Vec<_>>().join(":");
             let pnp = Key::open(HKEY_LOCAL_MACHINE, &format!("SYSTEM\\CurrentControlSet\\Control\\Network\\{{4D36E972-E325-11CE-BFC1-08002BE10318}}\\{guid}\\Connection"))
                 .and_then(|k| k.string("PnPInstanceId"))
                 .unwrap_or_default();
+            let wifi = if kind == NetKind::Wifi { wlan.as_ref().and_then(|w| w.connection(&r.InterfaceGuid, true)) } else { None };
             out.push(Adapter {
                 guid,
                 alias: from_wide(&r.Alias),
@@ -172,11 +218,118 @@ pub fn wired_adapters() -> Vec<Adapter> {
                 mac,
                 mbps: (r.ReceiveLinkSpeed as f64 / 1e6).round(),
                 pnp,
+                kind,
+                wifi,
             });
         }
         FreeMibTable(table as *const _);
     }
     out
+}
+
+/// Relevé instantané d'une connexion : octets reçus et envoyés depuis son activation, vitesse de liaison,
+/// signal Wi‑Fi. L'interface en déduit le débit d'une seconde à l'autre.
+#[derive(serde::Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct NetSample {
+    pub id: String,
+    pub rx: u64,
+    pub tx: u64,
+    pub link_mbps: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub signal: Option<u32>,
+}
+
+/// Compteurs de toutes les connexions actives (une lecture de table, plus le signal Wi‑Fi : quelques millisecondes)
+pub fn net_samples() -> Vec<NetSample> {
+    let mut out: Vec<NetSample> = Vec::new();
+    let mut wlan: Option<Option<Wlan>> = None;
+    unsafe {
+        let mut table: *mut MIB_IF_TABLE2 = std::ptr::null_mut();
+        if GetIfTable2(&mut table) != ERROR_SUCCESS || table.is_null() {
+            return out;
+        }
+        let n = (*table).NumEntries as usize;
+        let rows = std::slice::from_raw_parts((*table).Table.as_ptr(), n);
+        for r in rows {
+            let Some(kind) = net_kind(r) else { continue };
+            let id = format!("NET:{}", guid_string(&r.InterfaceGuid));
+            if out.iter().any(|x| x.id == id) {
+                continue;
+            }
+            let signal = if kind == NetKind::Wifi { wlan.get_or_insert_with(Wlan::open).as_ref().and_then(|w| w.connection(&r.InterfaceGuid, false)).map(|c| c.signal) } else { None };
+            out.push(NetSample { id, rx: r.InOctets, tx: r.OutOctets, link_mbps: (r.ReceiveLinkSpeed as f64 / 1e6).round(), signal });
+        }
+        FreeMibTable(table as *const _);
+    }
+    out
+}
+
+/// Session de l'API Wi‑Fi de Windows (service « Configuration automatique WLAN »)
+struct Wlan(HANDLE);
+
+impl Wlan {
+    fn open() -> Option<Wlan> {
+        let (mut version, mut h) = (0u32, std::ptr::null_mut());
+        (unsafe { WlanOpenHandle(2, std::ptr::null(), &mut version, &mut h) } == ERROR_SUCCESS).then_some(Wlan(h))
+    }
+
+    /// Connexion en cours sur l'interface ; `details` ajoute canal et fréquence (liste des points d'accès, plus lente)
+    fn connection(&self, guid: &windows_sys::core::GUID, details: bool) -> Option<Wifi> {
+        unsafe {
+            let (mut size, mut data, mut kind) = (0u32, std::ptr::null_mut(), 0);
+            if WlanQueryInterface(self.0, guid, wlan_intf_opcode_current_connection, std::ptr::null(), &mut size, &mut data, &mut kind) != ERROR_SUCCESS || data.is_null() {
+                return None;
+            }
+            let c = &*(data as *const WLAN_CONNECTION_ATTRIBUTES);
+            let a = &c.wlanAssociationAttributes;
+            let ssid = String::from_utf8_lossy(&a.dot11Ssid.ucSSID[..(a.dot11Ssid.uSSIDLength as usize).min(32)]).into_owned();
+            let mut w = Wifi {
+                ssid: ssid.clone(),
+                signal: a.wlanSignalQuality.min(100),
+                // dot11_phy_type_ht = 7, vht = 8, he = 10, eht = 11
+                generation: match a.dot11PhyType {
+                    7 => 4,
+                    8 => 5,
+                    10 => 6,
+                    11 => 7,
+                    _ => 0,
+                },
+                rx_mbps: (a.ulRxRate as f64 / 1000.0).round(),
+                tx_mbps: (a.ulTxRate as f64 / 1000.0).round(),
+                ..Default::default()
+            };
+            let bssid = a.dot11Bssid;
+            let ssid_raw = a.dot11Ssid;
+            WlanFreeMemory(data);
+            if details {
+                let (mut size, mut data, mut kind) = (0u32, std::ptr::null_mut(), 0);
+                if WlanQueryInterface(self.0, guid, wlan_intf_opcode_channel_number, std::ptr::null(), &mut size, &mut data, &mut kind) == ERROR_SUCCESS && !data.is_null() {
+                    if size >= 4 {
+                        w.channel = *(data as *const u32);
+                    }
+                    WlanFreeMemory(data);
+                }
+                // Fréquence du point d'accès auquel le PC est associé : seule façon de distinguer 5 et 6 GHz
+                let mut list: *mut WLAN_BSS_LIST = std::ptr::null_mut();
+                if WlanGetNetworkBssList(self.0, guid, &ssid_raw, dot11_BSS_type_any, 0, std::ptr::null(), &mut list) == ERROR_SUCCESS && !list.is_null() {
+                    let n = (*list).dwNumberOfItems as usize;
+                    let entries = std::slice::from_raw_parts((*list).wlanBssEntries.as_ptr(), n);
+                    if let Some(e) = entries.iter().find(|e| e.dot11Bssid == bssid) {
+                        w.mhz = e.ulChCenterFrequency / 1000;
+                    }
+                    WlanFreeMemory(list as *const _);
+                }
+            }
+            Some(w)
+        }
+    }
+}
+
+impl Drop for Wlan {
+    fn drop(&mut self) {
+        unsafe { WlanCloseHandle(self.0, std::ptr::null()) };
+    }
 }
 
 // ------------------------------------------------------------------ disques et volumes

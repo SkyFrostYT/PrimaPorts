@@ -74,6 +74,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             commands::get_state,
             commands::refresh,
+            commands::net_stats,
             commands::set_charger,
             commands::clear_history,
             commands::set_open_at_login,

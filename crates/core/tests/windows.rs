@@ -40,3 +40,23 @@ fn ejection_d_un_appareil_inexistant_refusee_proprement() {
 fn surveillance_branchee_sans_erreur() {
     primaports_core::watch::start(|_| {});
 }
+
+#[test]
+fn debit_en_direct_releve_rapide() {
+    use primaports_core::collect::system::net_samples;
+    let a = net_samples();
+    let t = std::time::Instant::now();
+    let b = net_samples();
+    eprintln!("relevé réseau : {:?}, {} connexions", t.elapsed(), b.len());
+    for x in &b {
+        assert!(x.id.starts_with("NET:{"), "{}", x.id);
+        if let Some(y) = a.iter().find(|y| y.id == x.id) {
+            assert!(x.rx >= y.rx && x.tx >= y.tx, "compteurs croissants");
+        }
+    }
+    // Chaque connexion relevée est aussi un appareil de la collecte (mêmes identifiants)
+    let s = Collector::new().collect();
+    for x in &b {
+        assert!(s.devices.iter().any(|d| d.id == x.id), "connexion {} absente des appareils", x.id);
+    }
+}

@@ -84,3 +84,8 @@ test('noms vus derrière un hub retirés, fabricants gardés', () => {
   assert.deepEqual(a.ports[0].link.vids, ['05E3', '05AC']);
   assert.equal(anonymize({ ports: [{ id: 'P', type: 'usb-a' }], devices: [] }).ports[0].link, undefined);
 });
+
+test('nom du réseau Wi‑Fi retiré des exports anonymes', () => {
+  const snap = { ports: [], devices: [{ id: 'NET:{W}', category: 'network', connection: 'wifi', info: [['ssid', 'Livebox-Dupont'], ['signal', 80], ['mac', 'AA:BB']] }] };
+  assert.deepEqual(anonymize(snap).devices[0].info, [['signal', 80]]);
+});

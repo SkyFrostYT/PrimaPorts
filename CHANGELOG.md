@@ -1,5 +1,14 @@
 # Journal des changements
 
+## 2.2.0 — Réseau en direct, écrans mieux placés
+
+- **Débit en direct de toutes les connexions** : Ethernet (carte du PC, adaptateur ou station USB), Wi‑Fi, réseau mobile 4G/5G, partage de connexion d'un téléphone (USB ou Bluetooth). Chaque connexion affiche son débit reçu et envoyé, mis à jour chaque seconde, et sa fiche un graphique de la dernière minute avec la pointe.
+- **Wi‑Fi** : nom du réseau, qualité du signal (en direct), norme (Wi‑Fi 4, 5, 6, 6E, 7), bande (2,4 / 5 / 6 GHz), canal et vitesses de liaison en réception et en envoi.
+- Le partage de connexion USB d'un téléphone est nommé comme tel (au lieu de « Remote NDIS based Internet Sharing Device »).
+- Le débit n'est relevé que fenêtre ouverte : fenêtre fermée, aucun coût. Wi‑Fi et 4G/5G n'envoient ni notification ni ligne de journal (ils vont et viennent seuls). Le nom du réseau Wi‑Fi est retiré des exports anonymes.
+- **Correction : écran branché directement sur une prise USB‑C du PC rangé à tort dans la station d'accueil.** Le hub intégré à un écran est maintenant reconnu même quand sa puce est générique (appareil du fabricant de l'écran ou à son nom derrière le hub), et un écran n'est attribué à une prise ou à une station que sur un indice sûr. Sinon, sa fiche dit qu'il peut être sur la station ou directement sur le PC.
+- Le modèle d'une station peut aussi être lu sur l'une de ses parties (« Dell Dock WD19 »).
+
 ## 2.1.0 — Stations d'accueil
 
 - **Stations d'accueil reconnues** : docks USB‑C (Lenovo ThinkPad, Dell, HP, Anker, UGREEN, génériques…), stations USB DisplayLink, stations Thunderbolt, adaptateurs multiport USB‑C. La station apparaît comme un seul appareil (« ThinkPad USB-C Dock Gen2 » quand Windows donne le modèle, sinon « Station d'accueil USB‑C » avec son fabricant), avec un résumé (« 2 écrans · 3 appareils ») et la liste de ce qu'elle contient.

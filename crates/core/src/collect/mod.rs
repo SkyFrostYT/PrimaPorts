@@ -593,20 +593,63 @@ impl Collector {
             devices.push(d);
         }
 
-        // ------------------------------------------------------------ réseau filaire (câble branché)
-        for n in system::wired_adapters() {
+        // ------------------------------------------------------------ réseau : câble, Wi‑Fi, réseau mobile, partage de connexion
+        for n in system::network_adapters() {
             let is_usb = n.pnp.len() >= 3 && n.pnp[..3].eq_ignore_ascii_case("USB");
-            let mut d = Device::new(format!("NET:{}", n.guid), "network", n.description.clone(), if is_usb { "ethernet-usb" } else { "ethernet" });
+            let conn = match n.kind {
+                system::NetKind::Wifi => "wifi",
+                system::NetKind::Cellular => "cellular",
+                system::NetKind::Bluetooth => "bluetooth-pan",
+                // Téléphone qui partage sa connexion par câble USB (Android, iPhone)
+                system::NetKind::Wired if is_usb && contains_any(&n.description, &["remote ndis", "rndis", "tethering", "apple mobile device ethernet", "iphone"]) => "usb-tether",
+                system::NetKind::Wired if is_usb => "ethernet-usb",
+                system::NetKind::Wired => "ethernet",
+            };
+            let mut d = Device::new(format!("NET:{}", n.guid), "network", n.description.clone(), conn);
+            if conn == "usb-tether" {
+                d.name_key = Some("usbTether".into()); // « Remote NDIS based Internet Sharing Device » ne dit rien
+            }
             d.add_info("iface", n.alias.clone());
             d.add_info("mac", n.mac.clone());
             d.speed_mbps = Some(n.mbps);
-            if is_usb {
-                let att = attach(&n.pnp);
-                set_usb_info(&mut d, &att, &mut ports);
-            } else if let (Some(c), 1) = (node(&n.pnp).filter(|c| c.local_known && !c.in_local_machine).and(ext_controllers.first()), ext_controllers.len()) {
-                d.dock = Some(format!("DOCK:{c}")); // carte réseau PCI Express d'une station Thunderbolt
-            } else {
-                d.port_type = Some("ethernet".into());
+            if let Some(w) = &n.wifi {
+                d.add_info("ssid", w.ssid.clone());
+                d.add_info("signal", w.signal);
+                if w.generation > 0 {
+                    d.add_info("wifiGen", w.generation);
+                }
+                let band = match w.mhz {
+                    2400..=2500 => Some("2.4"),
+                    4900..=5900 => Some("5"),
+                    5925..=7125 => Some("6"),
+                    _ if w.mhz == 0 && (1..=14).contains(&w.channel) => Some("2.4"),
+                    _ => None,
+                };
+                if let Some(b) = band {
+                    d.add_info("band", b);
+                }
+                if w.channel > 0 {
+                    d.add_info("channel", w.channel);
+                }
+                if w.tx_mbps > 0.0 {
+                    d.add_info("txRate", w.tx_mbps);
+                }
+            }
+            match n.kind {
+                system::NetKind::Wired if is_usb => {
+                    let att = attach(&n.pnp);
+                    set_usb_info(&mut d, &att, &mut ports);
+                }
+                system::NetKind::Wired => {
+                    if let (Some(c), 1) = (node(&n.pnp).filter(|c| c.local_known && !c.in_local_machine).and(ext_controllers.first()), ext_controllers.len()) {
+                        d.dock = Some(format!("DOCK:{c}")); // carte réseau PCI Express d'une station Thunderbolt
+                    } else {
+                        d.port_type = Some("ethernet".into());
+                    }
+                }
+                system::NetKind::Wifi => d.port_type = Some("wifi".into()),
+                system::NetKind::Cellular => d.port_type = Some("cellular".into()),
+                system::NetKind::Bluetooth => d.port_type = Some("bluetooth".into()),
             }
             devices.push(d);
         }
