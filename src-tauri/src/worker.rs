@@ -45,9 +45,7 @@ impl Worker {
         {
             let w = tx.clone();
             watch::start(move |c| {
-                let _ = w.send(Req::Changed {
-                    power: c == watch::Change::Power,
-                });
+                let _ = w.send(Req::Changed { power: c == watch::Change::Power });
             });
         }
         std::thread::Builder::new()
@@ -65,42 +63,26 @@ impl Worker {
     /// Collecte et attend le résultat (30 s au plus)
     pub fn refresh_wait(&self) -> Result<Snapshot, String> {
         let (tx, rx) = channel();
-        self.tx
-            .send(Req::Now(Some(tx)))
-            .map_err(|_| "collector-stopped".to_string())?;
-        rx.recv_timeout(Duration::from_secs(30))
-            .map_err(|_| "collector-timeout".to_string())?
+        self.tx.send(Req::Now(Some(tx))).map_err(|_| "collector-stopped".to_string())?;
+        rx.recv_timeout(Duration::from_secs(30)).map_err(|_| "collector-timeout".to_string())?
     }
 
     /// Éjecte l'appareil USB indiqué (identifiant venu du collecteur, jamais de l'interface)
     pub fn eject(&self, target: String) -> Result<EjectResult, String> {
         let (tx, rx) = channel();
-        self.tx
-            .send(Req::Eject(target, tx))
-            .map_err(|_| "collector-stopped".to_string())?;
-        rx.recv_timeout(Duration::from_secs(30))
-            .map_err(|_| "collector-timeout".to_string())
+        self.tx.send(Req::Eject(target, tx)).map_err(|_| "collector-stopped".to_string())?;
+        rx.recv_timeout(Duration::from_secs(30)).map_err(|_| "collector-timeout".to_string())
     }
 }
 
 #[cfg(windows)]
 fn do_eject(target: &str) -> EjectResult {
     let r = win::eject(target);
-    EjectResult {
-        ok: r.ok,
-        code: r.code,
-        veto: r.veto,
-        veto_name: r.veto_name,
-    }
+    EjectResult { ok: r.ok, code: r.code, veto: r.veto, veto_name: r.veto_name }
 }
 #[cfg(not(windows))]
 fn do_eject(_: &str) -> EjectResult {
-    EjectResult {
-        ok: false,
-        code: 13,
-        veto: 0,
-        veto_name: String::new(),
-    }
+    EjectResult { ok: false, code: 13, veto: 0, veto_name: String::new() }
 }
 
 #[cfg(windows)]
@@ -122,10 +104,7 @@ impl Source {
         Source
     }
     fn collect(&mut self) -> Snapshot {
-        Snapshot {
-            generated_at: primaports_core::model::now_iso(),
-            ..Default::default()
-        }
+        Snapshot { generated_at: primaports_core::model::now_iso(), ..Default::default() }
     }
 }
 
@@ -136,11 +115,7 @@ fn run(app: AppHandle, rx: Receiver<Req>) {
     let mut recheck: Option<Instant> = None;
     let mut last: Option<Instant> = None;
     loop {
-        let tick = if window::visible(&app) {
-            TICK_VISIBLE
-        } else {
-            TICK_HIDDEN
-        };
+        let tick = if window::visible(&app) { TICK_VISIBLE } else { TICK_HIDDEN };
         let fallback = last.map(|l| l + tick);
         let next = [due, recheck, fallback].into_iter().flatten().min();
         let first = match next {
@@ -178,10 +153,7 @@ fn run(app: AppHandle, rx: Receiver<Req>) {
             }
         }
         let t = Instant::now();
-        let fire = now
-            || due.is_some_and(|d| d <= t)
-            || recheck.is_some_and(|d| d <= t)
-            || fallback.is_some_and(|d| d <= t);
+        let fire = now || due.is_some_and(|d| d <= t) || recheck.is_some_and(|d| d <= t) || fallback.is_some_and(|d| d <= t);
         if !fire {
             continue;
         }
@@ -221,10 +193,7 @@ fn publish(app: &AppHandle, snap: Snapshot, waiters: &mut Vec<Sender<Result<Snap
 
 pub fn emit(app: &AppHandle, snapshot: &Snapshot, events: &[Value]) {
     if app.get_webview_window("main").is_some() {
-        let _ = app.emit(
-            "snapshot",
-            json!({ "snapshot": snapshot, "events": events }),
-        );
+        let _ = app.emit("snapshot", json!({ "snapshot": snapshot, "events": events }));
     }
 }
 
@@ -237,50 +206,25 @@ fn notify_events(app: &AppHandle, shared: &SharedState, s: &Snapshot, events: &[
         if !p.notify {
             return;
         }
-        let advice: Vec<&Advice> = if p.advice && p.notify_advice {
-            s.advice
-                .iter()
-                .filter(|a| !p.dismissed.contains(&a.key))
-                .collect()
-        } else {
-            vec![]
-        };
+        let advice: Vec<&Advice> = if p.advice && p.notify_advice { s.advice.iter().filter(|a| !p.dismissed.contains(&a.key)).collect() } else { vec![] };
         let text = shared.text.lock().unwrap();
         // Station d'accueil branchée ou débranchée : une seule notification, pas une par appareil qu'elle porte
-        let docks: Vec<(&str, &str)> = events
-            .iter()
-            .filter(|e| e["category"] == "dock")
-            .filter_map(|e| Some((e["id"].as_str()?, e["type"].as_str()?)))
-            .collect();
+        let docks: Vec<(&str, &str)> = events.iter().filter(|e| e["category"] == "dock").filter_map(|e| Some((e["id"].as_str()?, e["type"].as_str()?))).collect();
         events
             .iter()
             .filter(|ev| !p.muted.iter().any(|m| ev["id"].as_str() == Some(m)))
-            .filter(|ev| {
-                !docks.iter().any(|(id, kind)| {
-                    ev["dock"].as_str() == Some(id) && ev["type"].as_str() == Some(kind)
-                })
-            })
+            .filter(|ev| !docks.iter().any(|(id, kind)| ev["dock"].as_str() == Some(id) && ev["type"].as_str() == Some(kind)))
             .take(3)
             .filter_map(|ev| {
                 let id = ev["id"].as_str().unwrap_or("");
                 let d = (ev["type"] == "added").then(|| s.device(id)).flatten();
                 let tip = d
-                    .and_then(|d| {
-                        advice.iter().find(|a| {
-                            a.device_id.as_deref() == Some(&d.id)
-                                || (a.kind == "power"
-                                    && d.port_ref.is_some()
-                                    && a.port_ref == d.port_ref)
-                        })
-                    })
+                    .and_then(|d| advice.iter().find(|a| a.device_id.as_deref() == Some(&d.id) || (a.kind == "power" && d.port_ref.is_some() && a.port_ref == d.port_ref)))
                     .map(|a| text.advice(a, s));
                 let name = text.event_name(ev);
                 if p.notify_plug {
                     let port = text.event_port(ev);
-                    let mut body = text.t(
-                        &format!("ev.{}", ev["type"].as_str().unwrap_or("added")),
-                        &[],
-                    );
+                    let mut body = text.t(&format!("ev.{}", ev["type"].as_str().unwrap_or("added")), &[]);
                     if !port.is_empty() {
                         body.push_str(&format!(" · {port}"));
                     }

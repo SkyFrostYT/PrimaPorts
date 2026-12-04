@@ -48,9 +48,7 @@ fn main() {
 
     tauri::Builder::default()
         // Une seule instance : relancer PrimaPorts affiche la fenêtre existante
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            window::show(app)
-        }))
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| window::show(app)))
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
@@ -98,9 +96,7 @@ fn main() {
         .run(|app, event| {
             // Toutes les fenêtres fermées (ou détruites pour libérer la mémoire) : PrimaPorts reste près de l'horloge
             if let RunEvent::ExitRequested { api, code, .. } = event {
-                let quitting = app
-                    .try_state::<SharedState>()
-                    .is_some_and(|s| s.quitting.load(Ordering::SeqCst));
+                let quitting = app.try_state::<SharedState>().is_some_and(|s| s.quitting.load(Ordering::SeqCst));
                 if code.is_none() && !quitting {
                     api.prevent_exit();
                 }

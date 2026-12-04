@@ -29,15 +29,7 @@ pub fn display_targets() -> Vec<Target> {
         }
         let mut paths: Vec<DISPLAYCONFIG_PATH_INFO> = vec![std::mem::zeroed(); np as usize];
         let mut modes: Vec<DISPLAYCONFIG_MODE_INFO> = vec![std::mem::zeroed(); nm as usize];
-        if QueryDisplayConfig(
-            QDC_ALL_PATHS,
-            &mut np,
-            paths.as_mut_ptr(),
-            &mut nm,
-            modes.as_mut_ptr(),
-            std::ptr::null_mut(),
-        ) != ERROR_SUCCESS
-        {
+        if QueryDisplayConfig(QDC_ALL_PATHS, &mut np, paths.as_mut_ptr(), &mut nm, modes.as_mut_ptr(), std::ptr::null_mut()) != ERROR_SUCCESS {
             return out;
         }
         paths.truncate(np as usize);
@@ -54,20 +46,11 @@ pub fn display_targets() -> Vec<Target> {
                 continue;
             }
             let path = from_wide(&name.monitorDevicePath);
-            let Some(instance) = instance_from_path(&path) else {
-                continue;
-            };
-            if out
-                .iter()
-                .any(|t| t.instance.eq_ignore_ascii_case(&instance))
-            {
+            let Some(instance) = instance_from_path(&path) else { continue };
+            if out.iter().any(|t| t.instance.eq_ignore_ascii_case(&instance)) {
                 continue; // même écran vu par plusieurs chemins
             }
-            out.push(Target {
-                instance,
-                tech: name.outputTechnology as u32,
-                friendly: from_wide(&name.monitorFriendlyDeviceName),
-            });
+            out.push(Target { instance, tech: name.outputTechnology as u32, friendly: from_wide(&name.monitorFriendlyDeviceName) });
         }
     }
     out
@@ -76,10 +59,7 @@ pub fn display_targets() -> Vec<Target> {
 pub use crate::edid::{instance_from_path, parse_edid, Edid};
 
 pub fn read_edid(instance: &str) -> Option<Edid> {
-    let key = Key::open(
-        HKEY_LOCAL_MACHINE,
-        &format!("SYSTEM\\CurrentControlSet\\Enum\\{instance}\\Device Parameters"),
-    )?;
+    let key = Key::open(HKEY_LOCAL_MACHINE, &format!("SYSTEM\\CurrentControlSet\\Enum\\{instance}\\Device Parameters"))?;
     parse_edid(&key.binary("EDID")?)
 }
 
@@ -107,16 +87,10 @@ const UNKNOWN: u32 = 0xFFFF_FFFF;
 
 /// Première batterie du PC (comme l'ancienne version) : état, débit, tension, capacités
 pub fn battery() -> Option<Battery> {
-    let (path, _) = DevInfo::interfaces(&GUID_DEVICE_BATTERY)
-        .into_iter()
-        .next()?;
+    let (path, _) = DevInfo::interfaces(&GUID_DEVICE_BATTERY).into_iter().next()?;
     let h = Handle::open(&path, 0x8000_0000 | 0x4000_0000)?;
     let mut tag = [0u8; 4];
-    h.ioctl(
-        IOCTL_BATTERY_QUERY_TAG_,
-        Some(&0u32.to_le_bytes()),
-        &mut tag,
-    )?;
+    h.ioctl(IOCTL_BATTERY_QUERY_TAG_, Some(&0u32.to_le_bytes()), &mut tag)?;
     let tag = u32::from_le_bytes(tag);
     if tag == 0 {
         return None;
@@ -126,9 +100,7 @@ pub fn battery() -> Option<Battery> {
     let mut q = [0u8; 12];
     q[..4].copy_from_slice(&tag.to_le_bytes());
     let mut info = [0u8; 64];
-    if h.ioctl(IOCTL_BATTERY_QUERY_INFORMATION_, Some(&q), &mut info)
-        .is_some()
-    {
+    if h.ioctl(IOCTL_BATTERY_QUERY_INFORMATION_, Some(&q), &mut info).is_some() {
         let relative = u32_at(&info, 0) & 0x4000_0000 != 0; // capacités en %, pas en mWh
         let full = u32_at(&info, 16);
         if !relative && full != 0 && full != UNKNOWN {
@@ -140,12 +112,7 @@ pub fn battery() -> Option<Battery> {
     w[..4].copy_from_slice(&tag.to_le_bytes());
     let mut st = [0u8; 16];
     h.ioctl(IOCTL_BATTERY_QUERY_STATUS_, Some(&w), &mut st)?;
-    let (state, capacity, voltage, rate) = (
-        u32_at(&st, 0),
-        u32_at(&st, 4),
-        u32_at(&st, 8),
-        i32_at(&st, 12),
-    );
+    let (state, capacity, voltage, rate) = (u32_at(&st, 0), u32_at(&st, 4), u32_at(&st, 8), i32_at(&st, 12));
     b.charging = state & 4 != 0; // BATTERY_CHARGING
     if capacity != UNKNOWN && b.full_mwh.is_some() {
         b.remaining_mwh = Some(capacity);
@@ -172,17 +139,7 @@ pub struct Adapter {
 fn guid_string(g: &windows_sys::core::GUID) -> String {
     format!(
         "{{{:08X}-{:04X}-{:04X}-{:02X}{:02X}-{:02X}{:02X}{:02X}{:02X}{:02X}{:02X}}}",
-        g.data1,
-        g.data2,
-        g.data3,
-        g.data4[0],
-        g.data4[1],
-        g.data4[2],
-        g.data4[3],
-        g.data4[4],
-        g.data4[5],
-        g.data4[6],
-        g.data4[7]
+        g.data1, g.data2, g.data3, g.data4[0], g.data4[1], g.data4[2], g.data4[3], g.data4[4], g.data4[5], g.data4[6], g.data4[7]
     )
 }
 
@@ -200,20 +157,11 @@ pub fn wired_adapters() -> Vec<Adapter> {
             let flags = r.InterfaceAndOperStatusFlags._bitfield;
             let (hardware, filter, connector) = (flags & 1 != 0, flags & 2 != 0, flags & 4 != 0);
             // MediaConnectStateConnected = 1 ; NdisPhysicalMedium : 8 WWAN, 9 Wi‑Fi, 10 Bluetooth
-            if !hardware
-                || filter
-                || !connector
-                || r.MediaConnectState != 1
-                || matches!(r.PhysicalMediumType, 8..=10)
-            {
+            if !hardware || filter || !connector || r.MediaConnectState != 1 || matches!(r.PhysicalMediumType, 8..=10) {
                 continue;
             }
             let guid = guid_string(&r.InterfaceGuid);
-            let mac = r.PermanentPhysicalAddress[..(r.PhysicalAddressLength as usize).min(32)]
-                .iter()
-                .map(|b| format!("{b:02X}"))
-                .collect::<Vec<_>>()
-                .join(":");
+            let mac = r.PermanentPhysicalAddress[..(r.PhysicalAddressLength as usize).min(32)].iter().map(|b| format!("{b:02X}")).collect::<Vec<_>>().join(":");
             let pnp = Key::open(HKEY_LOCAL_MACHINE, &format!("SYSTEM\\CurrentControlSet\\Control\\Network\\{{4D36E972-E325-11CE-BFC1-08002BE10318}}\\{guid}\\Connection"))
                 .and_then(|k| k.string("PnPInstanceId"))
                 .unwrap_or_default();
@@ -253,48 +201,26 @@ pub struct Volume {
 pub fn disks() -> Vec<Disk> {
     let mut out = Vec::new();
     for (path, instance) in DevInfo::interfaces(&GUID_DEVINTERFACE_DISK) {
-        let Some(h) = Handle::open(&path, 0) else {
-            continue;
-        };
+        let Some(h) = Handle::open(&path, 0) else { continue };
         let mut num = [0u8; 12];
-        if h.ioctl(IOCTL_STORAGE_GET_DEVICE_NUMBER, None, &mut num)
-            .is_none()
-        {
+        if h.ioctl(IOCTL_STORAGE_GET_DEVICE_NUMBER, None, &mut num).is_none() {
             continue;
         }
         let mut geo = [0u8; 256];
-        let size = h
-            .ioctl(IOCTL_DISK_GET_DRIVE_GEOMETRY_EX, None, &mut geo)
-            .map(|_| u64_at(&geo, 24) as f64)
-            .unwrap_or(0.0);
+        let size = h.ioctl(IOCTL_DISK_GET_DRIVE_GEOMETRY_EX, None, &mut geo).map(|_| u64_at(&geo, 24) as f64).unwrap_or(0.0);
         // STORAGE_PROPERTY_QUERY { StorageDeviceProperty, PropertyStandardQuery }
         let q = [0u8; 12];
         let mut desc = [0u8; 1024];
         let (mut removable, mut usb_bus, mut serial) = (false, false, String::new());
-        if h.ioctl(IOCTL_STORAGE_QUERY_PROPERTY, Some(&q), &mut desc)
-            .is_some()
-        {
+        if h.ioctl(IOCTL_STORAGE_QUERY_PROPERTY, Some(&q), &mut desc).is_some() {
             removable = desc[10] != 0;
             usb_bus = u32_at(&desc, 28) == 7; // BusTypeUsb
             let off = u32_at(&desc, 24) as usize;
             if off > 0 && off < desc.len() {
-                serial = desc[off..]
-                    .iter()
-                    .take_while(|&&c| c != 0)
-                    .map(|&c| c as char)
-                    .collect::<String>()
-                    .trim()
-                    .to_string();
+                serial = desc[off..].iter().take_while(|&&c| c != 0).map(|&c| c as char).collect::<String>().trim().to_string();
             }
         }
-        out.push(Disk {
-            instance,
-            number: u32_at(&num, 4),
-            size,
-            removable,
-            usb_bus,
-            serial,
-        });
+        out.push(Disk { instance, number: u32_at(&num, 4), size, removable, usb_bus, serial });
     }
     out
 }
@@ -341,73 +267,34 @@ fn volume_info(vol: &str) -> Option<Volume> {
         let v = wide(vol);
         let mut paths = [0u16; 512];
         let mut len = 0u32;
-        if GetVolumePathNamesForVolumeNameW(
-            v.as_ptr(),
-            paths.as_mut_ptr(),
-            paths.len() as u32,
-            &mut len,
-        ) == 0
-        {
+        if GetVolumePathNamesForVolumeNameW(v.as_ptr(), paths.as_mut_ptr(), paths.len() as u32, &mut len) == 0 {
             return None;
         }
-        let root = multi_wide(&paths)
-            .into_iter()
-            .find(|p| p.len() == 3 && p.ends_with(":\\"))?;
+        let root = multi_wide(&paths).into_iter().find(|p| p.len() == 3 && p.ends_with(":\\"))?;
         let r = wide(&root);
         let mut label = [0u16; 261];
         let mut fs = [0u16; 64];
-        GetVolumeInformationW(
-            r.as_ptr(),
-            label.as_mut_ptr(),
-            label.len() as u32,
-            std::ptr::null_mut(),
-            std::ptr::null_mut(),
-            std::ptr::null_mut(),
-            fs.as_mut_ptr(),
-            fs.len() as u32,
-        );
+        GetVolumeInformationW(r.as_ptr(), label.as_mut_ptr(), label.len() as u32, std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null_mut(), fs.as_mut_ptr(), fs.len() as u32);
         let (mut avail, mut total, mut free) = (0u64, 0u64, 0u64);
         GetDiskFreeSpaceExW(r.as_ptr(), &mut avail, &mut total, &mut free);
-        Some(Volume {
-            letter: root[..2].to_string(),
-            label: from_wide(&label),
-            fs: from_wide(&fs),
-            size: total as f64,
-            free: free as f64,
-        })
+        Some(Volume { letter: root[..2].to_string(), label: from_wide(&label), fs: from_wide(&fs), size: total as f64, free: free as f64 })
     }
 }
 
 // ------------------------------------------------------------------ ordinateur
 pub fn computer() -> crate::model::Computer {
     let bios = Key::open(HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\BIOS");
-    let nt = Key::open(
-        HKEY_LOCAL_MACHINE,
-        r"SOFTWARE\Microsoft\Windows NT\CurrentVersion",
-    );
-    let mut os = nt
-        .as_ref()
-        .and_then(|k| k.string("ProductName"))
-        .unwrap_or_else(|| "Windows".into());
+    let nt = Key::open(HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows NT\CurrentVersion");
+    let mut os = nt.as_ref().and_then(|k| k.string("ProductName")).unwrap_or_else(|| "Windows".into());
     // Windows 11 se déclare encore « Windows 10 » dans ProductName : le numéro de build fait foi
-    let build: u32 = nt
-        .as_ref()
-        .and_then(|k| k.string("CurrentBuildNumber"))
-        .and_then(|b| b.parse().ok())
-        .unwrap_or(0);
+    let build: u32 = nt.as_ref().and_then(|k| k.string("CurrentBuildNumber")).and_then(|b| b.parse().ok()).unwrap_or(0);
     if build >= 22000 {
         os = os.replace("Windows 10", "Windows 11");
     }
     crate::model::Computer {
         name: std::env::var("COMPUTERNAME").unwrap_or_default(),
-        maker: bios
-            .as_ref()
-            .and_then(|k| k.string("SystemManufacturer"))
-            .unwrap_or_default(),
-        model: bios
-            .as_ref()
-            .and_then(|k| k.string("SystemProductName"))
-            .unwrap_or_default(),
+        maker: bios.as_ref().and_then(|k| k.string("SystemManufacturer")).unwrap_or_default(),
+        model: bios.as_ref().and_then(|k| k.string("SystemProductName")).unwrap_or_default(),
         os: format!("Microsoft {os}"),
     }
 }

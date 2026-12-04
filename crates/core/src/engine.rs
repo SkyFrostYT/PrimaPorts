@@ -15,11 +15,7 @@ const HISTORY_MAX: usize = 500;
 const MAX_NAME: usize = 60;
 const MAX_ENTRIES: usize = 500;
 /// Raccourcis globaux proposés (format des accélérateurs Electron / Tauri)
-pub const SHORTCUTS: [&str; 3] = [
-    "CommandOrControl+Alt+P",
-    "CommandOrControl+Shift+P",
-    "Alt+Shift+P",
-];
+pub const SHORTCUTS: [&str; 3] = ["CommandOrControl+Alt+P", "CommandOrControl+Shift+P", "Alt+Shift+P"];
 const BOOL_PREFS: [&str; 4] = ["notify", "notifyPlug", "notifyAdvice", "advice"];
 
 fn valid_id(id: &str) -> bool {
@@ -62,33 +58,18 @@ impl Settings {
             Value::Object(m) => m,
             _ => Map::new(),
         };
-        let flag = |m: &mut Map<String, Value>, k: &str| {
-            m.remove(k).and_then(|v| v.as_bool()).unwrap_or(true)
-        };
+        let flag = |m: &mut Map<String, Value>, k: &str| m.remove(k).and_then(|v| v.as_bool()).unwrap_or(true);
         let ids = |m: &mut Map<String, Value>, k: &str| -> Vec<String> {
             match m.remove(k) {
-                Some(Value::Array(a)) => a
-                    .into_iter()
-                    .filter_map(|x| x.as_str().map(String::from))
-                    .filter(|s| valid_id(s))
-                    .take(MAX_ENTRIES)
-                    .collect(),
+                Some(Value::Array(a)) => a.into_iter().filter_map(|x| x.as_str().map(String::from)).filter(|s| valid_id(s)).take(MAX_ENTRIES).collect(),
                 _ => vec![],
             }
         };
-        let charger_w = m
-            .remove("chargerW")
-            .and_then(|v| v.as_f64())
-            .filter(|w| (5.0..=300.0).contains(w));
+        let charger_w = m.remove("chargerW").and_then(|v| v.as_f64()).filter(|w| (5.0..=300.0).contains(w));
         let draws = match m.remove("draws") {
             Some(Value::Array(a)) => a
                 .iter()
-                .filter_map(|d| {
-                    Some(Draw {
-                        w: d.get("w")?.as_f64()?,
-                        at: d.get("at")?.as_f64()? as i64,
-                    })
-                })
+                .filter_map(|d| Some(Draw { w: d.get("w")?.as_f64()?, at: d.get("at")?.as_f64()? as i64 }))
                 .filter(|d| d.w > 0.0)
                 .collect(),
             _ => vec![],
@@ -97,17 +78,12 @@ impl Settings {
             Some(l @ ("fr" | "en")) => l.to_string(),
             _ => "auto".into(),
         };
-        let shortcut = m
-            .remove("shortcut")
-            .and_then(|v| v.as_str().map(String::from))
-            .filter(|s| SHORTCUTS.contains(&s.as_str()));
+        let shortcut = m.remove("shortcut").and_then(|v| v.as_str().map(String::from)).filter(|s| SHORTCUTS.contains(&s.as_str()));
         let names = match m.remove("names") {
             Some(Value::Object(n)) => n
                 .into_iter()
                 .filter_map(|(k, v)| Some((k, v.as_str()?.to_string())))
-                .filter(|(k, v)| {
-                    valid_id(k) && !v.trim().is_empty() && v.chars().count() <= MAX_NAME
-                })
+                .filter(|(k, v)| valid_id(k) && !v.trim().is_empty() && v.chars().count() <= MAX_NAME)
                 .take(MAX_ENTRIES)
                 .collect(),
             _ => BTreeMap::new(),
@@ -131,15 +107,7 @@ impl Settings {
     pub fn to_value(&self) -> Value {
         let mut m = self.extra.clone();
         m.insert("chargerW".into(), json!(self.charger_w));
-        m.insert(
-            "draws".into(),
-            Value::Array(
-                self.draws
-                    .iter()
-                    .map(|d| json!({ "w": d.w, "at": d.at }))
-                    .collect(),
-            ),
-        );
+        m.insert("draws".into(), Value::Array(self.draws.iter().map(|d| json!({ "w": d.w, "at": d.at })).collect()));
         m.insert("lang".into(), json!(self.lang));
         m.insert("notify".into(), json!(self.notify));
         m.insert("notifyPlug".into(), json!(self.notify_plug));
@@ -156,10 +124,7 @@ impl Settings {
 /// Lecture tolérante : fichier, sinon sa copie temporaire (arrêt pendant une écriture), sinon rien
 fn read_json(file: &Path) -> Option<Value> {
     for f in [file.to_path_buf(), tmp_path(file)] {
-        if let Some(v) = fs::read(&f)
-            .ok()
-            .and_then(|b| serde_json::from_slice::<Value>(strip_bom(&b)).ok())
-        {
+        if let Some(v) = fs::read(&f).ok().and_then(|b| serde_json::from_slice::<Value>(strip_bom(&b)).ok()) {
             return Some(v);
         }
     }
@@ -198,50 +163,28 @@ impl Engine {
         let dir = dir.into();
         let _ = fs::create_dir_all(&dir);
         let history = match read_json(&dir.join("history.json")) {
-            Some(Value::Array(a)) => a
-                .into_iter()
-                .filter(|e| e.is_object())
-                .take(HISTORY_MAX)
-                .collect(),
+            Some(Value::Array(a)) => a.into_iter().filter(|e| e.is_object()).take(HISTORY_MAX).collect(),
             _ => vec![],
         };
-        let settings =
-            Settings::from_value(read_json(&dir.join("settings.json")).unwrap_or(Value::Null));
-        Engine {
-            dir,
-            snapshot: None,
-            history,
-            settings,
-        }
+        let settings = Settings::from_value(read_json(&dir.join("settings.json")).unwrap_or(Value::Null));
+        Engine { dir, snapshot: None, history, settings }
     }
 
     pub fn dir(&self) -> &Path {
         &self.dir
     }
     fn save_settings(&self) {
-        let _ = write_atomic(
-            &self.dir.join("settings.json"),
-            serde_json::to_string_pretty(&self.settings.to_value())
-                .unwrap_or_default()
-                .as_bytes(),
-        );
+        let _ = write_atomic(&self.dir.join("settings.json"), serde_json::to_string_pretty(&self.settings.to_value()).unwrap_or_default().as_bytes());
     }
     fn save_history(&self) {
-        let _ = write_atomic(
-            &self.dir.join("history.json"),
-            serde_json::to_string(&self.history)
-                .unwrap_or_default()
-                .as_bytes(),
-        );
+        let _ = write_atomic(&self.dir.join("history.json"), serde_json::to_string(&self.history).unwrap_or_default().as_bytes());
     }
 
     /// Intègre une nouvelle collecte : prises et conseils, surnoms, consommation estimée, branchements.
     /// Renvoie les événements (branché / débranché) depuis la collecte précédente.
     pub fn apply(&mut self, mut next: Snapshot) -> Vec<Value> {
         // Garde-fou : seuls les appareils réellement connectés et externes
-        next.devices.retain(|d| {
-            d.status != "paired" && !d.tags.iter().any(|t| t == "internal" || t == "virtual")
-        });
+        next.devices.retain(|d| d.status != "paired" && !d.tags.iter().any(|t| t == "internal" || t == "virtual"));
         ports::enrich(&mut next);
         self.apply_names(&mut next);
         self.enrich_power(&mut next, true);
@@ -273,12 +216,7 @@ impl Engine {
         let now = now_ms();
         if record && !p.on_ac {
             if let Some(w) = p.draw_w.filter(|w| *w > 0.0) {
-                if self
-                    .settings
-                    .draws
-                    .last()
-                    .is_none_or(|l| now - l.at >= DRAW_EVERY_MS)
-                {
+                if self.settings.draws.last().is_none_or(|l| now - l.at >= DRAW_EVERY_MS) {
                     self.settings.draws.push(Draw { w, at: now });
                     let n = self.settings.draws.len();
                     if n > 20 {
@@ -288,13 +226,7 @@ impl Engine {
                 }
             }
         }
-        let mut recent: Vec<f64> = self
-            .settings
-            .draws
-            .iter()
-            .filter(|d| now - d.at < WEEK_MS)
-            .map(|d| d.w)
-            .collect();
+        let mut recent: Vec<f64> = self.settings.draws.iter().filter(|d| now - d.at < WEEK_MS).map(|d| d.w).collect();
         recent.sort_by(|a, b| a.total_cmp(b));
         p.charger_w = self.settings.charger_w;
         if !recent.is_empty() {
@@ -352,10 +284,7 @@ impl Engine {
         if !valid_id(id) {
             return Err("invalid-name");
         }
-        let clean: String = name
-            .chars()
-            .map(|c| if c.is_control() { ' ' } else { c })
-            .collect();
+        let clean: String = name.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
         let n = clean.split_whitespace().collect::<Vec<_>>().join(" ");
         if n.chars().count() > MAX_NAME {
             return Err("invalid-name");
@@ -377,11 +306,7 @@ impl Engine {
         if !valid_id(id) {
             return Err("invalid-id");
         }
-        let v = if list == "muted" {
-            &mut self.settings.muted
-        } else {
-            &mut self.settings.dismissed
-        };
+        let v = if list == "muted" { &mut self.settings.muted } else { &mut self.settings.dismissed };
         v.retain(|x| x != id);
         if on {
             if v.len() >= MAX_ENTRIES {
@@ -435,21 +360,9 @@ impl Engine {
     /// Appareil USB à éjecter pour un disque de l'instantané courant. L'interface ne donne que l'identifiant de
     /// l'appareil : l'appareil réellement éjecté vient du collecteur, jamais d'ailleurs.
     pub fn eject_target(&self, id: &str) -> Result<String, &'static str> {
-        let d = self
-            .snapshot
-            .as_ref()
-            .and_then(|s| s.device(id))
-            .ok_or("eject-unknown")?;
+        let d = self.snapshot.as_ref().and_then(|s| s.device(id)).ok_or("eject-unknown")?;
         match &d.eject {
-            Some(e)
-                if d.category == "storage"
-                    && e.len() > 4
-                    && e.len() <= 512
-                    && e[..4].eq_ignore_ascii_case("USB\\")
-                    && !e.contains(['\r', '\n', '\0']) =>
-            {
-                Ok(e.clone())
-            }
+            Some(e) if d.category == "storage" && e.len() > 4 && e.len() <= 512 && e[..4].eq_ignore_ascii_case("USB\\") && !e.contains(['\r', '\n', '\0']) => Ok(e.clone()),
             _ => Err("eject-unknown"),
         }
     }
@@ -457,11 +370,7 @@ impl Engine {
     /// Conseils encore affichés (réglage « conseils » actif, conseil pas masqué)
     pub fn active_advice(&self) -> Vec<&crate::model::Advice> {
         match &self.snapshot {
-            Some(s) if self.settings.advice => s
-                .advice
-                .iter()
-                .filter(|a| !self.settings.dismissed.contains(&a.key))
-                .collect(),
+            Some(s) if self.settings.advice => s.advice.iter().filter(|a| !self.settings.dismissed.contains(&a.key)).collect(),
             _ => vec![],
         }
     }
@@ -472,8 +381,7 @@ impl Engine {
 pub fn diff(prev: &Snapshot, next: &Snapshot) -> Vec<Value> {
     let before: HashSet<&str> = prev.devices.iter().map(|d| d.id.as_str()).collect();
     let after: HashSet<&str> = next.devices.iter().map(|d| d.id.as_str()).collect();
-    let mut ports: HashMap<&str, &crate::model::Port> =
-        prev.ports.iter().map(|p| (p.id.as_str(), p)).collect();
+    let mut ports: HashMap<&str, &crate::model::Port> = prev.ports.iter().map(|p| (p.id.as_str(), p)).collect();
     ports.extend(next.ports.iter().map(|p| (p.id.as_str(), p)));
     let ev = |kind: &str, d: &crate::model::Device| {
         let port = match d.port_ref.as_deref().and_then(|r| ports.get(r)) {
@@ -495,18 +403,8 @@ pub fn diff(prev: &Snapshot, next: &Snapshot) -> Vec<Value> {
         }
         e
     };
-    let mut out: Vec<Value> = next
-        .devices
-        .iter()
-        .filter(|d| !before.contains(d.id.as_str()))
-        .map(|d| ev("added", d))
-        .collect();
-    out.extend(
-        prev.devices
-            .iter()
-            .filter(|d| !after.contains(d.id.as_str()))
-            .map(|d| ev("removed", d)),
-    );
+    let mut out: Vec<Value> = next.devices.iter().filter(|d| !before.contains(d.id.as_str())).map(|d| ev("added", d)).collect();
+    out.extend(prev.devices.iter().filter(|d| !after.contains(d.id.as_str())).map(|d| ev("removed", d)));
     out
 }
 
@@ -516,11 +414,7 @@ mod tests {
     use crate::model::{Device, Power};
 
     fn tmpdir() -> PathBuf {
-        let d = std::env::temp_dir().join(format!(
-            "primaports-test-{}-{}",
-            std::process::id(),
-            now_ms() ^ rand_suffix()
-        ));
+        let d = std::env::temp_dir().join(format!("primaports-test-{}-{}", std::process::id(), now_ms() ^ rand_suffix()));
         fs::create_dir_all(&d).unwrap();
         d
     }
@@ -530,15 +424,7 @@ mod tests {
         N.fetch_add(7919, Ordering::Relaxed)
     }
     fn snap(devices: Vec<Device>) -> Snapshot {
-        Snapshot {
-            generated_at: crate::model::now_iso(),
-            devices,
-            power: Power {
-                on_ac: true,
-                ..Default::default()
-            },
-            ..Default::default()
-        }
+        Snapshot { generated_at: crate::model::now_iso(), devices, power: Power { on_ac: true, ..Default::default() }, ..Default::default() }
     }
     fn dev(id: &str) -> Device {
         Device::new(id, "usb", id, "usb")
@@ -552,49 +438,26 @@ mod tests {
         e.set_name("D", "  Clé\nrouge ").unwrap();
         let ev = e.apply(snap(vec![dev("M"), dev("D")]));
         assert_eq!(ev.len(), 1);
-        assert_eq!(
-            (ev[0]["type"].as_str(), ev[0]["alias"].as_str()),
-            (Some("added"), Some("Clé rouge"))
-        );
+        assert_eq!((ev[0]["type"].as_str(), ev[0]["alias"].as_str()), (Some("added"), Some("Clé rouge")));
         let ev = e.apply(snap(vec![dev("D")]));
         assert_eq!(ev[0]["type"], "removed");
-        assert_eq!(
-            e.snapshot.as_ref().unwrap().devices[0].alias.as_deref(),
-            Some("Clé rouge")
-        );
-        let saved: Value =
-            serde_json::from_slice(&fs::read(dir.join("history.json")).unwrap()).unwrap();
+        assert_eq!(e.snapshot.as_ref().unwrap().devices[0].alias.as_deref(), Some("Clé rouge"));
+        let saved: Value = serde_json::from_slice(&fs::read(dir.join("history.json")).unwrap()).unwrap();
         assert_eq!(saved.as_array().unwrap().len(), 2);
         assert!(!tmp_path(&dir.join("history.json")).exists());
         // Rechargé tel quel
         let e2 = Engine::open(&dir);
         assert_eq!(e2.history.len(), 2);
-        assert_eq!(
-            e2.settings.names.get("D").map(String::as_str),
-            Some("Clé rouge")
-        );
+        assert_eq!(e2.settings.names.get("D").map(String::as_str), Some("Clé rouge"));
     }
 
     #[test]
     fn preferences_validees() {
         let mut e = Engine::open(tmpdir());
-        assert_eq!(
-            e.prefs(),
-            json!({ "notify": true, "notifyPlug": true, "notifyAdvice": true, "advice": true, "shortcut": null, "names": {}, "muted": [], "dismissed": [] })
-        );
-        assert_eq!(
-            e.set_pref("notifyPlug", &json!(false)).unwrap()["notifyPlug"],
-            false
-        );
-        assert_eq!(
-            e.set_pref("shortcut", &json!("CommandOrControl+Alt+P"))
-                .unwrap()["shortcut"],
-            "CommandOrControl+Alt+P"
-        );
-        assert_eq!(
-            e.set_pref("shortcut", &json!("Ctrl+Alt+Delete")),
-            Err("invalid-pref")
-        );
+        assert_eq!(e.prefs(), json!({ "notify": true, "notifyPlug": true, "notifyAdvice": true, "advice": true, "shortcut": null, "names": {}, "muted": [], "dismissed": [] }));
+        assert_eq!(e.set_pref("notifyPlug", &json!(false)).unwrap()["notifyPlug"], false);
+        assert_eq!(e.set_pref("shortcut", &json!("CommandOrControl+Alt+P")).unwrap()["shortcut"], "CommandOrControl+Alt+P");
+        assert_eq!(e.set_pref("shortcut", &json!("Ctrl+Alt+Delete")), Err("invalid-pref"));
         assert_eq!(e.set_pref("notify", &json!("oui")), Err("invalid-pref"));
         assert_eq!(e.set_pref("__proto__", &json!(true)), Err("invalid-pref"));
         assert_eq!(e.set_name("X", &"a".repeat(61)), Err("invalid-name"));
@@ -615,28 +478,14 @@ mod tests {
         fs::write(dir.join("settings.json"), r#"{"notify":"yes","shortcut":"Alt+F4","names":{"X":42,"Y":" Clé "},"muted":"X","dismissed":[1,"speed:Y"],"futur":{"a":1}}"#).unwrap();
         let e = Engine::open(&dir);
         let p = e.prefs();
-        assert_eq!(
-            (p["notify"].clone(), p["shortcut"].clone()),
-            (json!(true), Value::Null)
-        );
+        assert_eq!((p["notify"].clone(), p["shortcut"].clone()), (json!(true), Value::Null));
         assert_eq!(p["names"], json!({ "Y": " Clé " }));
-        assert_eq!(
-            (p["muted"].clone(), p["dismissed"].clone()),
-            (json!([]), json!(["speed:Y"]))
-        );
-        assert_eq!(
-            e.settings.to_value()["futur"],
-            json!({ "a": 1 }),
-            "clé inconnue conservée"
-        );
+        assert_eq!((p["muted"].clone(), p["dismissed"].clone()), (json!([]), json!(["speed:Y"])));
+        assert_eq!(e.settings.to_value()["futur"], json!({ "a": 1 }), "clé inconnue conservée");
         // Fichier tronqué : repli sur la copie temporaire
         let dir = tmpdir();
         fs::write(dir.join("history.json"), "[{\"id\":").unwrap();
-        fs::write(
-            dir.join("history.json.tmp"),
-            "[{\"id\":\"a\",\"type\":\"added\"}]",
-        )
-        .unwrap();
+        fs::write(dir.join("history.json.tmp"), "[{\"id\":\"a\",\"type\":\"added\"}]").unwrap();
         fs::write(dir.join("settings.json"), "null").unwrap();
         let e = Engine::open(&dir);
         assert_eq!(e.history[0]["id"], "a");
@@ -648,11 +497,7 @@ mod tests {
         let mut e = Engine::open(tmpdir());
         for _ in 0..3 {
             let mut s = snap(vec![]);
-            s.power = Power {
-                on_ac: false,
-                draw_w: Some(12.5),
-                ..Default::default()
-            };
+            s.power = Power { on_ac: false, draw_w: Some(12.5), ..Default::default() };
             e.apply(s);
         }
         assert_eq!(e.settings.draws.len(), 1);
@@ -668,15 +513,8 @@ mod tests {
         let mut mouse = dev("M");
         mouse.eject = Some("USB\\VID_046D".into());
         e.apply(snap(vec![disk, mouse]));
-        assert_eq!(
-            e.eject_target("USBSTOR\\DISK\\1").as_deref(),
-            Ok("USB\\VID_0781&PID_5581\\4C53")
-        );
-        assert_eq!(
-            e.eject_target("M"),
-            Err("eject-unknown"),
-            "une souris ne s'éjecte pas"
-        );
+        assert_eq!(e.eject_target("USBSTOR\\DISK\\1").as_deref(), Ok("USB\\VID_0781&PID_5581\\4C53"));
+        assert_eq!(e.eject_target("M"), Err("eject-unknown"), "une souris ne s'éjecte pas");
         assert_eq!(e.eject_target("INVENTE"), Err("eject-unknown"));
     }
 }

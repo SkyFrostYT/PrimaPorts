@@ -43,9 +43,7 @@ pub fn read() -> Vec<Lane> {
 }
 
 fn read_hub(path: &str, instance: &str, out: &mut Vec<Lane>) {
-    let Some(h) = Handle::open(path, GENERIC_WRITE) else {
-        return;
-    };
+    let Some(h) = Handle::open(path, GENERIC_WRITE) else { return };
     let mut node = [0u8; 256];
     if h.ioctl_inout(IOCTL_NODE_INFORMATION, &mut node).is_none() {
         return;
@@ -54,13 +52,7 @@ fn read_hub(path: &str, instance: &str, out: &mut Vec<Lane>) {
     let ports = node[6] as u32;
     let is_root = instance.to_ascii_uppercase().contains("ROOT_HUB");
     for p in 1..=ports {
-        let mut lane = Lane {
-            hub: instance.to_string(),
-            hub_is_root: is_root,
-            port: p,
-            max_power_ma: -1,
-            ..Default::default()
-        };
+        let mut lane = Lane { hub: instance.to_string(), hub_is_root: is_root, port: p, max_power_ma: -1, ..Default::default() };
 
         let mut cp = [0u8; 512];
         cp[..4].copy_from_slice(&p.to_le_bytes());

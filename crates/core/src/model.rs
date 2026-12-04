@@ -40,12 +40,7 @@ pub struct Device {
 }
 
 impl Device {
-    pub fn new(
-        id: impl Into<String>,
-        category: &str,
-        name: impl Into<String>,
-        connection: &str,
-    ) -> Self {
+    pub fn new(id: impl Into<String>, category: &str, name: impl Into<String>, connection: &str) -> Self {
         Device {
             id: id.into(),
             category: category.into(),
@@ -67,10 +62,7 @@ impl Device {
         self.info.iter().any(|(k, _)| k == key)
     }
     pub fn info_str(&self, key: &str) -> Option<&str> {
-        self.info
-            .iter()
-            .find(|(k, _)| k == key)
-            .and_then(|(_, v)| v.as_str())
+        self.info.iter().find(|(k, _)| k == key).and_then(|(_, v)| v.as_str())
     }
 }
 
@@ -115,12 +107,7 @@ pub struct Port {
 
 impl Port {
     pub fn new(id: impl Into<String>, kind: &str, usb3: bool) -> Self {
-        Port {
-            id: id.into(),
-            kind: kind.into(),
-            usb3,
-            ..Default::default()
-        }
+        Port { id: id.into(), kind: kind.into(), usb3, ..Default::default() }
     }
 }
 
@@ -218,16 +205,7 @@ pub fn iso_from_ms(ms: i64) -> String {
     let d = doy - (153 * mp + 2) / 5 + 1;
     let m = if mp < 10 { mp + 3 } else { mp - 9 };
     let y = if m <= 2 { y + 1 } else { y };
-    format!(
-        "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}.{:03}Z",
-        y,
-        m,
-        d,
-        rem / 3600,
-        rem % 3600 / 60,
-        rem % 60,
-        milli
-    )
+    format!("{:04}-{:02}-{:02}T{:02}:{:02}:{:02}.{:03}Z", y, m, d, rem / 3600, rem % 3600 / 60, rem % 60, milli)
 }
 
 pub fn now_ms() -> i64 {
@@ -266,11 +244,7 @@ mod tests {
         let p = serde_json::to_value(Port::new("p", "usb-c", true)).unwrap();
         assert_eq!(p["type"], "usb-c");
         assert_eq!(p["ssPlus"], false);
-        let pw = serde_json::to_value(Power {
-            on_ac: true,
-            ..Default::default()
-        })
-        .unwrap();
+        let pw = serde_json::to_value(Power { on_ac: true, ..Default::default() }).unwrap();
         assert_eq!(pw["onAC"], true);
         assert_eq!(pw["usbW"], 0.0);
     }

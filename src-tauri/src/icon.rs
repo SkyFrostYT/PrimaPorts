@@ -17,8 +17,7 @@ pub struct Pngs {
 }
 
 fn file(app: &AppHandle) -> Option<std::path::PathBuf> {
-    app.try_state::<SharedState>()
-        .map(|s| s.engine.lock().unwrap().dir().join("icon.json"))
+    app.try_state::<SharedState>().map(|s| s.engine.lock().unwrap().dir().join("icon.json"))
 }
 
 /// Décodage base64 (alphabet standard), sans dépendance
@@ -61,32 +60,18 @@ fn valid(p: &Pngs) -> bool {
 
 /// Logo mémorisé (lu au démarrage)
 pub fn load(app: &AppHandle) {
-    let saved: Option<Pngs> = file(app)
-        .and_then(|f| std::fs::read(f).ok())
-        .and_then(|b| serde_json::from_slice(&b).ok())
-        .filter(valid);
+    let saved: Option<Pngs> = file(app).and_then(|f| std::fs::read(f).ok()).and_then(|b| serde_json::from_slice(&b).ok()).filter(valid);
     *CURRENT.lock().unwrap() = saved;
 }
 
 pub fn tray_icon(app: &AppHandle) -> Image<'static> {
-    CURRENT
-        .lock()
-        .unwrap()
-        .as_ref()
-        .and_then(|p| image(&p.s32))
-        .unwrap_or_else(|| default_tray(app))
+    CURRENT.lock().unwrap().as_ref().and_then(|p| image(&p.s32)).unwrap_or_else(|| default_tray(app))
 }
 pub fn default_tray(_app: &AppHandle) -> Image<'static> {
-    Image::from_bytes(include_bytes!("../icons/tray.png"))
-        .expect("icône de la zone de notification")
-        .to_owned()
+    Image::from_bytes(include_bytes!("../icons/tray.png")).expect("icône de la zone de notification").to_owned()
 }
 pub fn window_icon(_app: &AppHandle) -> Option<Image<'static>> {
-    CURRENT
-        .lock()
-        .unwrap()
-        .as_ref()
-        .and_then(|p| image(&p.s256))
+    CURRENT.lock().unwrap().as_ref().and_then(|p| image(&p.s256))
 }
 
 /// Applique un nouveau logo (ou remet celui d'origine avec `None`)
@@ -100,10 +85,7 @@ pub fn set(app: &AppHandle, pngs: Option<Pngs>) -> Result<(), String> {
     if let Some(f) = file(app) {
         match &pngs {
             Some(p) => {
-                let _ = primaports_core::engine::write_atomic(
-                    &f,
-                    serde_json::to_string(p).unwrap_or_default().as_bytes(),
-                );
+                let _ = primaports_core::engine::write_atomic(&f, serde_json::to_string(p).unwrap_or_default().as_bytes());
             }
             None => {
                 let _ = std::fs::remove_file(f);
@@ -114,8 +96,7 @@ pub fn set(app: &AppHandle, pngs: Option<Pngs>) -> Result<(), String> {
         let _ = tray.set_icon(Some(tray_icon(app)));
     }
     if let Some(w) = crate::window::get(app) {
-        let icon =
-            window_icon(app).or_else(|| app.default_window_icon().map(|i| i.clone().to_owned()));
+        let icon = window_icon(app).or_else(|| app.default_window_icon().map(|i| i.clone().to_owned()));
         if let Some(i) = icon {
             let _ = w.set_icon(i);
         }

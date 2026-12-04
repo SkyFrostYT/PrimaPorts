@@ -18,13 +18,7 @@ fn collecte_reelle_rapide_et_coherente() {
     }
     let t = std::time::Instant::now();
     let s2 = c.collect();
-    eprintln!(
-        "collecte : {:?} (première), {:?} (suivante), {} appareils, {} prises",
-        first,
-        t.elapsed(),
-        s2.devices.len(),
-        s2.ports.len()
-    );
+    eprintln!("collecte : {:?} (première), {:?} (suivante), {} appareils, {} prises", first, t.elapsed(), s2.devices.len(), s2.ports.len());
     // Le moteur l'accepte et calcule prises et conseils
     let dir = std::env::temp_dir().join(format!("primaports-win-{}", std::process::id()));
     let mut e = Engine::open(&dir);
