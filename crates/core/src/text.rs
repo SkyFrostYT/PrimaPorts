@@ -114,7 +114,9 @@ impl Text {
 
     /// Nom d'une prise : « USB‑A 2.0 n°1 », « USB‑C », « HDMI »…
     pub fn port_label(&self, kind: &str, usb3: bool, n: Option<u32>) -> String {
-        let num = n.map(|n| self.t("port.n", &[("n", n.to_string())])).unwrap_or_default();
+        let num = n
+            .map(|n| self.t("port.n", &[("n", n.to_string())]))
+            .unwrap_or_default();
         match kind {
             "usb-c" => format!("USB‑C{num}"),
             "usb-a" => format!("{}{num}", if usb3 { "USB‑A 3" } else { "USB‑A 2.0" }),
@@ -181,17 +183,39 @@ impl Text {
 
     /// Conseil lisible : (titre, texte)
     pub fn advice(&self, a: &Advice, s: &Snapshot) -> (String, String) {
-        let place = |id: &Option<String>| id.as_deref().and_then(|id| s.port(id)).map(|p| self.port_of(p)).unwrap_or_default();
+        let place = |id: &Option<String>| {
+            id.as_deref()
+                .and_then(|id| s.port(id))
+                .map(|p| self.port_of(p))
+                .unwrap_or_default()
+        };
         if a.kind == "power" {
             return (
                 self.t("adv.power", &[]),
-                self.t("adv.power.text", &[("port", place(&a.port_ref)), ("w", self.num(a.watts.unwrap_or(0.0), 1)), ("max", self.num(a.budget_w.unwrap_or(0.0), 1))]),
+                self.t(
+                    "adv.power.text",
+                    &[
+                        ("port", place(&a.port_ref)),
+                        ("w", self.num(a.watts.unwrap_or(0.0), 1)),
+                        ("max", self.num(a.budget_w.unwrap_or(0.0), 1)),
+                    ],
+                ),
             );
         }
-        let name = a.device_id.as_deref().and_then(|id| s.device(id)).map(|d| self.device_name(d)).unwrap_or_default();
+        let name = a
+            .device_id
+            .as_deref()
+            .and_then(|id| s.device(id))
+            .map(|d| self.device_name(d))
+            .unwrap_or_default();
         let mut text = self.t(
             &format!("adv.speed.{}", a.cause.as_deref().unwrap_or("unknown")),
-            &[("name", name), ("rate", self.rate(a.mbps.unwrap_or(0.0))), ("cap", self.rate(a.capable_mbps.unwrap_or(0.0))), ("port", place(&a.port_ref))],
+            &[
+                ("name", name),
+                ("rate", self.rate(a.mbps.unwrap_or(0.0))),
+                ("cap", self.rate(a.capable_mbps.unwrap_or(0.0))),
+                ("port", place(&a.port_ref)),
+            ],
         );
         if a.better.as_deref().and_then(|id| s.port(id)).is_some() {
             text.push(' ');
@@ -209,8 +233,19 @@ mod tests {
     fn nombres_et_debits() {
         let fr = Text::new(Lang::Fr);
         let en = Text::new(Lang::En);
-        assert_eq!((fr.num(9.5, 1), en.num(9.5, 1), fr.num(4.0, 1), fr.num(0.04, 1)), ("9,5".into(), "9.5".into(), "4".into(), "0".into()));
-        assert_eq!((fr.rate(480.0), fr.rate(5000.0), en.rate(1.5)), ("480 Mbit/s".into(), "5 Gbit/s".into(), "1.5 Mbit/s".into()));
+        assert_eq!(
+            (
+                fr.num(9.5, 1),
+                en.num(9.5, 1),
+                fr.num(4.0, 1),
+                fr.num(0.04, 1)
+            ),
+            ("9,5".into(), "9.5".into(), "4".into(), "0".into())
+        );
+        assert_eq!(
+            (fr.rate(480.0), fr.rate(5000.0), en.rate(1.5)),
+            ("480 Mbit/s".into(), "5 Gbit/s".into(), "1.5 Mbit/s".into())
+        );
         assert_eq!(fr.port_label("usb-a", false, Some(2)), "USB‑A 2.0 n°2");
         assert_eq!(en.port_label("usb-c", true, Some(1)), "USB‑C #1");
         assert_eq!(fr.port_label("power", false, None), "Prise d'alimentation");
@@ -219,11 +254,36 @@ mod tests {
     #[test]
     fn texte_d_un_conseil() {
         let fr = Text::new(Lang::Fr);
-        let mut s = Snapshot { ports: vec![Port { id: "a2".into(), kind: "usb-a".into(), n: Some(2), ..Default::default() }, Port { id: "a3".into(), kind: "usb-a".into(), usb3: true, ..Default::default() }], ..Default::default() };
+        let mut s = Snapshot {
+            ports: vec![
+                Port {
+                    id: "a2".into(),
+                    kind: "usb-a".into(),
+                    n: Some(2),
+                    ..Default::default()
+                },
+                Port {
+                    id: "a3".into(),
+                    kind: "usb-a".into(),
+                    usb3: true,
+                    ..Default::default()
+                },
+            ],
+            ..Default::default()
+        };
         let mut d = Device::new("X", "storage", "SSD Samsung", "usb");
         d.alias = Some("Disque photos".into());
         s.devices = vec![d];
-        let a = Advice { kind: "speed".into(), device_id: Some("X".into()), port_ref: Some("a2".into()), mbps: Some(480.0), capable_mbps: Some(5000.0), cause: Some("usb2-port".into()), better: Some("a3".into()), ..Default::default() };
+        let a = Advice {
+            kind: "speed".into(),
+            device_id: Some("X".into()),
+            port_ref: Some("a2".into()),
+            mbps: Some(480.0),
+            capable_mbps: Some(5000.0),
+            cause: Some("usb2-port".into()),
+            better: Some("a3".into()),
+            ..Default::default()
+        };
         let (title, text) = fr.advice(&a, &s);
         assert_eq!(title, "Peut aller plus vite");
         assert_eq!(text, "Disque photos fonctionne à 480 Mbit/s alors qu’il est compatible 5 Gbit/s : la prise USB‑A 2.0 n°2 est en USB 2. À brancher plutôt sur la prise USB‑A 3.");

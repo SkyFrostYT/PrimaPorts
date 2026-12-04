@@ -8,7 +8,10 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tauri::window::Color;
-use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
+use tauri::{
+    AppHandle, LogicalPosition, LogicalSize, Manager, WebviewUrl, WebviewWindow,
+    WebviewWindowBuilder, WindowEvent,
+};
 
 const LABEL: &str = "main";
 const DESTROY_AFTER: Duration = Duration::from_secs(30);
@@ -60,7 +63,9 @@ const LIGHT: (&str, &str) = ("#f5f5f2", "#16181d");
 impl State {
     pub fn load(dir: &Path) -> State {
         let file = dir.join("window.json");
-        let layout: Option<Layout> = std::fs::read(&file).ok().and_then(|b| serde_json::from_slice(&b).ok());
+        let layout: Option<Layout> = std::fs::read(&file)
+            .ok()
+            .and_then(|b| serde_json::from_slice(&b).ok());
         State {
             file,
             saved: AtomicBool::new(layout.as_ref().is_some_and(|l| l.width.is_some())),
@@ -74,7 +79,10 @@ impl State {
     }
     fn write(&self) {
         let l = self.layout.lock().unwrap().clone();
-        let _ = write_atomic(&self.file, serde_json::to_string(&l).unwrap_or_default().as_bytes());
+        let _ = write_atomic(
+            &self.file,
+            serde_json::to_string(&l).unwrap_or_default().as_bytes(),
+        );
         *self.last_save.lock().unwrap() = Some(Instant::now());
         self.saved.store(true, Ordering::SeqCst);
     }
@@ -85,7 +93,10 @@ impl State {
         }
     }
     pub fn set_colors(&self, bg: &str, ink: &str) {
-        self.layout.lock().unwrap().colors = Some(Colors { bg: bg.into(), ink: ink.into() });
+        self.layout.lock().unwrap().colors = Some(Colors {
+            bg: bg.into(),
+            ink: ink.into(),
+        });
         self.write();
     }
     pub fn zoom(&self) -> f64 {
@@ -125,7 +136,9 @@ pub fn show(app: &AppHandle) {
 
 /// Appelé quand l'interface a chargé ses données : la fenêtre s'affiche sans éclair ni page vide
 pub fn reveal(app: &AppHandle) {
-    let (Some(s), Some(w)) = (state(app), get(app)) else { return };
+    let (Some(s), Some(w)) = (state(app), get(app)) else {
+        return;
+    };
     if !s.window.visible.swap(true, Ordering::SeqCst) {
         let _ = w.show();
         let _ = w.set_focus();
@@ -140,7 +153,10 @@ pub fn hide(app: &AppHandle) {
     s.window.visible.store(false, Ordering::SeqCst);
     if !s.window.told_about_tray.swap(true, Ordering::SeqCst) {
         let t = s.text.lock().unwrap();
-        let (title, body) = (t.t("notif.stillRunning", &[]), t.t("notif.stillRunningBody", &[]));
+        let (title, body) = (
+            t.t("notif.stillRunning", &[]),
+            t.t("notif.stillRunningBody", &[]),
+        );
         drop(t);
         worker::notify(app, &title, &body);
     }
@@ -150,7 +166,9 @@ pub fn hide(app: &AppHandle) {
     std::thread::spawn(move || {
         std::thread::sleep(DESTROY_AFTER);
         let Some(s) = state(&app) else { return };
-        if s.window.generation.load(Ordering::SeqCst) == generation && !s.window.visible.load(Ordering::SeqCst) {
+        if s.window.generation.load(Ordering::SeqCst) == generation
+            && !s.window.visible.load(Ordering::SeqCst)
+        {
             if let Some(w) = get(&app) {
                 let _ = w.destroy();
             }
@@ -162,7 +180,12 @@ pub fn hide(app: &AppHandle) {
 /// Cliquer sur l'icône retire le focus à la fenêtre juste avant : un « blur » très récent compte comme premier plan.
 pub fn toggle(app: &AppHandle) {
     let Some(s) = state(app) else { return };
-    let recent_blur = s.window.last_blur.lock().unwrap().is_some_and(|t| t.elapsed() < Duration::from_millis(400));
+    let recent_blur = s
+        .window
+        .last_blur
+        .lock()
+        .unwrap()
+        .is_some_and(|t| t.elapsed() < Duration::from_millis(400));
     let focused = get(app).and_then(|w| w.is_focused().ok()).unwrap_or(false);
     if visible(app) && (focused || recent_blur) {
         hide(app);
@@ -174,16 +197,27 @@ pub fn toggle(app: &AppHandle) {
 fn initial_bounds(app: &AppHandle, s: &State) -> (f64, f64, Option<(f64, f64)>, f64) {
     let l = s.layout.lock().unwrap().clone();
     let monitors = app.available_monitors().unwrap_or_default();
-    let primary = app.primary_monitor().ok().flatten().or_else(|| monitors.first().cloned());
+    let primary = app
+        .primary_monitor()
+        .ok()
+        .flatten()
+        .or_else(|| monitors.first().cloned());
     let (mx, my, mw, mh) = primary
         .map(|m| {
             let f = m.scale_factor();
             let a = m.work_area();
-            (a.position.x as f64 / f, a.position.y as f64 / f, a.size.width as f64 / f, a.size.height as f64 / f)
+            (
+                a.position.x as f64 / f,
+                a.position.y as f64 / f,
+                a.size.width as f64 / f,
+                a.size.height as f64 / f,
+            )
         })
         .unwrap_or((0.0, 0.0, 1280.0, 800.0));
     // Petits écrans (portables à 125-150 %) : interface un peu plus dense pour tout voir sans défiler
-    let zoom = l.zoom.unwrap_or_else(|| ((mh / 900.0 * 20.0).round() / 20.0).clamp(0.8, 1.0));
+    let zoom = l
+        .zoom
+        .unwrap_or_else(|| ((mh / 900.0 * 20.0).round() / 20.0).clamp(0.8, 1.0));
     if let (Some(w), Some(h)) = (l.width, l.height) {
         // Position ignorée si elle tombe hors des écrans actuels (écran externe débranché…)
         let pos = match (l.x, l.y) {
@@ -192,7 +226,12 @@ fn initial_bounds(app: &AppHandle, s: &State) -> (f64, f64, Option<(f64, f64)>, 
                 .any(|m| {
                     let f = m.scale_factor();
                     let a = m.work_area();
-                    let (ax, ay, aw, ah) = (a.position.x as f64 / f, a.position.y as f64 / f, a.size.width as f64 / f, a.size.height as f64 / f);
+                    let (ax, ay, aw, ah) = (
+                        a.position.x as f64 / f,
+                        a.position.y as f64 / f,
+                        a.size.width as f64 / f,
+                        a.size.height as f64 / f,
+                    );
                     x < ax + aw - 80.0 && x + w > ax + 80.0 && y >= ay - 10.0 && y < ay + ah - 80.0
                 })
                 .then_some((x, y)),
@@ -202,7 +241,12 @@ fn initial_bounds(app: &AppHandle, s: &State) -> (f64, f64, Option<(f64, f64)>, 
     }
     let w = (1240.0 * zoom + 40.0).min(mw - 64.0).round();
     let h = (mh * 0.92).min(900.0).round();
-    (w, h, Some((mx + ((mw - w) / 2.0).round(), my + ((mh - h) / 2.0).round())), zoom)
+    (
+        w,
+        h,
+        Some((mx + ((mw - w) / 2.0).round(), my + ((mh - h) / 2.0).round())),
+        zoom,
+    )
 }
 
 fn create(app: &AppHandle) {
@@ -219,7 +263,12 @@ fn create(app: &AppHandle) {
         // Glisser-déposer HTML (schéma du PC) au lieu du dépôt de fichiers de Tauri
         .disable_drag_drop_handler()
         // L'interface ne quitte jamais ses propres pages (un lien ou un fichier glissé n'est pas ouvert)
-        .on_navigation(|url| matches!(url.scheme(), "tauri" | "http" | "https") && url.host_str().is_some_and(|h| h == "tauri.localhost" || h == "localhost"));
+        .on_navigation(|url| {
+            matches!(url.scheme(), "tauri" | "http" | "https")
+                && url
+                    .host_str()
+                    .is_some_and(|h| h == "tauri.localhost" || h == "localhost")
+        });
     if let Some(c) = color(&bg) {
         b = b.background_color(c);
     }
@@ -292,7 +341,12 @@ fn save_bounds(app: &AppHandle, w: &WebviewWindow, now: bool) {
             }
         }
     }
-    let recent = s.window.last_save.lock().unwrap().is_some_and(|t| t.elapsed() < Duration::from_millis(500));
+    let recent = s
+        .window
+        .last_save
+        .lock()
+        .unwrap()
+        .is_some_and(|t| t.elapsed() < Duration::from_millis(500));
     if now || !recent {
         s.window.write();
     }
@@ -300,19 +354,34 @@ fn save_bounds(app: &AppHandle, w: &WebviewWindow, now: bool) {
 
 /// Hauteur du contenu mesurée par l'interface : au premier lancement, la fenêtre s'y ajuste
 pub fn fit_to_content(app: &AppHandle, css_height: f64) {
-    let (Some(s), Some(w)) = (state(app), get(app)) else { return };
-    if s.window.saved.load(Ordering::SeqCst) || w.is_maximized().unwrap_or(false) || !(css_height > 0.0 && css_height < 20000.0) {
+    let (Some(s), Some(w)) = (state(app), get(app)) else {
+        return;
+    };
+    if s.window.saved.load(Ordering::SeqCst)
+        || w.is_maximized().unwrap_or(false)
+        || !(css_height > 0.0 && css_height < 20000.0)
+    {
         return;
     }
-    let Ok(Some(m)) = w.current_monitor() else { return };
+    let Ok(Some(m)) = w.current_monitor() else {
+        return;
+    };
     let f = m.scale_factor();
     let a = m.work_area();
     let (ay, ah) = (a.position.y as f64 / f, a.size.height as f64 / f);
-    let width = w.inner_size().map(|sz| sz.width as f64 / f).unwrap_or(1000.0);
-    let h = (css_height * s.window.zoom()).ceil().clamp(480.0, ah - 24.0);
+    let width = w
+        .inner_size()
+        .map(|sz| sz.width as f64 / f)
+        .unwrap_or(1000.0);
+    let h = (css_height * s.window.zoom())
+        .ceil()
+        .clamp(480.0, ah - 24.0);
     let _ = w.set_size(LogicalSize::new(width, h));
     if let Ok(p) = w.outer_position() {
-        let _ = w.set_position(LogicalPosition::new(p.x as f64 / f, (ay + ((ah - h) / 2.0).round()).clamp(ay, ay + ah - h)));
+        let _ = w.set_position(LogicalPosition::new(
+            p.x as f64 / f,
+            (ay + ((ah - h) / 2.0).round()).clamp(ay, ay + ah - h),
+        ));
     }
     save_bounds(app, &w, true);
 }

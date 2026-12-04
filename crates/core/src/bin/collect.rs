@@ -16,7 +16,13 @@ fn main() {
             std::hint::black_box(s);
         }
         times.sort_by(|a, b| a.total_cmp(b));
-        println!("collectes: {}  médiane: {:.1} ms  min: {:.1} ms  max: {:.1} ms", times.len(), times[times.len() / 2], times[0], times[times.len() - 1]);
+        println!(
+            "collectes: {}  médiane: {:.1} ms  min: {:.1} ms  max: {:.1} ms",
+            times.len(),
+            times[times.len() / 2],
+            times[0],
+            times[times.len() - 1]
+        );
         return;
     }
     let mut s = primaports_core::collect::Collector::new().collect();

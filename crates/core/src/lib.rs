@@ -9,6 +9,6 @@ pub mod text;
 #[cfg(windows)]
 pub mod collect;
 #[cfg(windows)]
-pub mod win;
-#[cfg(windows)]
 pub mod watch;
+#[cfg(windows)]
+pub mod win;

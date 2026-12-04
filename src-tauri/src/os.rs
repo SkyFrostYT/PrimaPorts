@@ -18,20 +18,40 @@ mod imp {
 
     /// Démarrage avec Windows : la valeur « PrimaPorts » de la clé Run vise ce programme
     pub fn open_at_login() -> bool {
-        Key::open(HKEY_CURRENT_USER, RUN).and_then(|k| k.string(VALUE)).is_some_and(|v| v.eq_ignore_ascii_case(&command()))
+        Key::open(HKEY_CURRENT_USER, RUN)
+            .and_then(|k| k.string(VALUE))
+            .is_some_and(|v| v.eq_ignore_ascii_case(&command()))
     }
 
     pub fn set_open_at_login(on: bool) -> bool {
         unsafe {
             let mut key: HKEY = std::ptr::null_mut();
             let path = wide(RUN);
-            if RegCreateKeyExW(HKEY_CURRENT_USER, path.as_ptr(), 0, std::ptr::null(), 0, KEY_SET_VALUE, std::ptr::null(), &mut key, std::ptr::null_mut()) != ERROR_SUCCESS {
+            if RegCreateKeyExW(
+                HKEY_CURRENT_USER,
+                path.as_ptr(),
+                0,
+                std::ptr::null(),
+                0,
+                KEY_SET_VALUE,
+                std::ptr::null(),
+                &mut key,
+                std::ptr::null_mut(),
+            ) != ERROR_SUCCESS
+            {
                 return open_at_login();
             }
             let name = wide(VALUE);
             if on {
                 let data = wide(&command());
-                RegSetValueExW(key, name.as_ptr(), 0, REG_SZ, data.as_ptr() as *const u8, (data.len() * 2) as u32);
+                RegSetValueExW(
+                    key,
+                    name.as_ptr(),
+                    0,
+                    REG_SZ,
+                    data.as_ptr() as *const u8,
+                    (data.len() * 2) as u32,
+                );
             } else {
                 RegDeleteValueW(key, name.as_ptr());
             }
@@ -68,5 +88,8 @@ pub use imp::{locale, open_at_login, set_open_at_login};
 
 /// Dossier des données : le même que PrimaPorts 1.x (`%APPDATA%\PrimaPorts`), journal et réglages repris
 pub fn data_dir() -> PathBuf {
-    std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir).join("PrimaPorts")
+    std::env::var_os("APPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir)
+        .join("PrimaPorts")
 }

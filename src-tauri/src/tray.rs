@@ -13,7 +13,14 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let t = s.text.lock().unwrap();
     let open = MenuItem::with_id(app, "open", t.t("tray.open", &[]), true, None::<&str>)?;
     let refresh = MenuItem::with_id(app, "refresh", t.t("tray.refresh", &[]), true, None::<&str>)?;
-    let login = CheckMenuItem::with_id(app, "login", t.t("tray.login", &[]), true, os::open_at_login(), None::<&str>)?;
+    let login = CheckMenuItem::with_id(
+        app,
+        "login",
+        t.t("tray.login", &[]),
+        true,
+        os::open_at_login(),
+        None::<&str>,
+    )?;
     let quit = MenuItem::with_id(app, "quit", t.t("tray.quit", &[]), true, None::<&str>)?;
     let sep1 = PredefinedMenuItem::separator(app)?;
     let sep2 = PredefinedMenuItem::separator(app)?;
@@ -28,7 +35,12 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         .menu(&menu(app)?)
         .show_menu_on_left_click(false)
         .on_tray_icon_event(|tray, event| {
-            if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } = event
+            {
                 window::toggle(tray.app_handle());
             }
         })
@@ -40,7 +52,9 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
                 refresh_menu(app);
             }
             "quit" => {
-                app.state::<SharedState>().quitting.store(true, Ordering::SeqCst);
+                app.state::<SharedState>()
+                    .quitting
+                    .store(true, Ordering::SeqCst);
                 app.exit(0);
             }
             _ => {}
@@ -62,8 +76,17 @@ pub fn update_tooltip(app: &AppHandle, n: usize) {
     if LAST_COUNT.swap(n, Ordering::SeqCst) == n {
         return;
     }
-    let Some(tray) = app.tray_by_id(ID) else { return };
+    let Some(tray) = app.tray_by_id(ID) else {
+        return;
+    };
     let s = app.state::<SharedState>();
-    let text = s.text.lock().unwrap().t(if n > 1 { "tray.tooltipMany" } else { "tray.tooltip" }, &[("n", n.to_string())]);
+    let text = s.text.lock().unwrap().t(
+        if n > 1 {
+            "tray.tooltipMany"
+        } else {
+            "tray.tooltip"
+        },
+        &[("n", n.to_string())],
+    );
     let _ = tray.set_tooltip(Some(text));
 }

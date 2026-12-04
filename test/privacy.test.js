@@ -76,3 +76,11 @@ test("station d'accueil : le lien appareil → station garde le même alias", ()
   assert.equal(a.devices[1].dock, a.devices[0].id);
   assert.equal('dock' in anonymize(snap).devices[0], false, 'pas de champ dock ajouté aux autres appareils');
 });
+
+test('noms vus derrière un hub retirés, fabricants gardés', () => {
+  const snap = { ports: [{ id: 'P', type: 'usb-c', link: { vid: '05E3', hub: true, vids: ['05E3', '05AC'], parts: ['iPhone de Jean'] } }], devices: [] };
+  const a = anonymize(snap);
+  assert.equal(a.ports[0].link.parts, undefined);
+  assert.deepEqual(a.ports[0].link.vids, ['05E3', '05AC']);
+  assert.equal(anonymize({ ports: [{ id: 'P', type: 'usb-a' }], devices: [] }).ports[0].link, undefined);
+});

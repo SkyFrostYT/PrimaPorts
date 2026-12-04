@@ -23,7 +23,9 @@ fn republish(app: &AppHandle, s: &SharedState) {
 }
 
 async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> Res<T> {
-    tauri::async_runtime::spawn_blocking(f).await.map_err(|_| err("collector-stopped"))
+    tauri::async_runtime::spawn_blocking(f)
+        .await
+        .map_err(|_| err("collector-stopped"))
 }
 
 #[tauri::command]
@@ -127,8 +129,18 @@ pub fn restore_shortcut(app: &AppHandle) {
 }
 
 #[tauri::command]
-pub fn set_pref(app: AppHandle, s: State<'_, SharedState>, key: String, value: Value) -> Res<Value> {
-    let prefs = s.engine.lock().unwrap().set_pref(&key, &value).map_err(err)?; // valide avant de toucher aux raccourcis
+pub fn set_pref(
+    app: AppHandle,
+    s: State<'_, SharedState>,
+    key: String,
+    value: Value,
+) -> Res<Value> {
+    let prefs = s
+        .engine
+        .lock()
+        .unwrap()
+        .set_pref(&key, &value)
+        .map_err(err)?; // valide avant de toucher aux raccourcis
     if key == "shortcut" {
         let accel = value.as_str().filter(|a| SHORTCUTS.contains(a));
         if !apply_shortcut(&app, accel) {
@@ -179,9 +191,24 @@ pub struct Filter {
 
 /// Export : l'utilisateur choisit le dossier ; le nom proposé ne contient jamais de chemin ni de caractère interdit
 #[tauri::command]
-pub async fn save_file(app: AppHandle, name: String, content: String, filters: Option<Vec<Filter>>) -> Res<Option<String>> {
+pub async fn save_file(
+    app: AppHandle,
+    name: String,
+    content: String,
+    filters: Option<Vec<Filter>>,
+) -> Res<Option<String>> {
     let base = name.rsplit(['/', '\\']).next().unwrap_or("primaports.txt");
-    let mut safe: String = base.chars().map(|c| if "<>:\"/\\|?*".contains(c) || c.is_control() { '-' } else { c }).take(120).collect();
+    let mut safe: String = base
+        .chars()
+        .map(|c| {
+            if "<>:\"/\\|?*".contains(c) || c.is_control() {
+                '-'
+            } else {
+                c
+            }
+        })
+        .take(120)
+        .collect();
     if safe.trim().is_empty() {
         safe = "primaports.txt".into();
     }
@@ -189,7 +216,21 @@ pub async fn save_file(app: AppHandle, name: String, content: String, filters: O
         .unwrap_or_default()
         .into_iter()
         .take(4)
-        .map(|f| (f.name.chars().take(60).collect(), f.extensions.into_iter().take(8).map(|x| x.chars().filter(|c| c.is_ascii_alphanumeric()).collect::<String>()).filter(|x| !x.is_empty()).collect()))
+        .map(|f| {
+            (
+                f.name.chars().take(60).collect(),
+                f.extensions
+                    .into_iter()
+                    .take(8)
+                    .map(|x| {
+                        x.chars()
+                            .filter(|c| c.is_ascii_alphanumeric())
+                            .collect::<String>()
+                    })
+                    .filter(|x| !x.is_empty())
+                    .collect(),
+            )
+        })
         .collect();
     let dir = app.path().document_dir().ok();
     let path = blocking(move || {
@@ -204,7 +245,9 @@ pub async fn save_file(app: AppHandle, name: String, content: String, filters: O
         d.blocking_save_file()
     })
     .await?;
-    let Some(path) = path.and_then(|p| p.into_path().ok()) else { return Ok(None) };
+    let Some(path) = path.and_then(|p| p.into_path().ok()) else {
+        return Ok(None);
+    };
     std::fs::write(&path, content).map_err(|e| e.to_string())?;
     Ok(Some(path.display().to_string()))
 }
