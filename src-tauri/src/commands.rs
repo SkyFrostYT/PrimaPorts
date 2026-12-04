@@ -62,6 +62,28 @@ pub async fn net_stats() -> Res<Vec<primaports_core::collect::system::NetSample>
     blocking(primaports_core::collect::system::net_samples).await
 }
 
+/// Alimentation à l'instant : l'interface l'appelle chaque seconde pendant la mesure de la consommation d'un écran
+#[tauri::command]
+pub async fn power_now() -> Res<primaports_core::collect::system::PowerNow> {
+    blocking(primaports_core::collect::system::power_now).await
+}
+
+/// L'utilisateur indique où est branché un écran (sortie vidéo → prise) ; `None` : laisser PrimaPorts deviner
+#[tauri::command]
+pub fn set_output(s: State<'_, SharedState>, key: String, to: Option<String>) -> Res<Value> {
+    let prefs = s.engine.lock().unwrap().set_output(&key, to.as_deref()).map_err(err)?;
+    s.worker.refresh();
+    Ok(prefs)
+}
+
+/// Consommation mesurée d'un modèle d'écran ; `None` : l'oublier
+#[tauri::command]
+pub fn set_measured(s: State<'_, SharedState>, model: String, w: Option<f64>) -> Res<Value> {
+    let prefs = s.engine.lock().unwrap().set_measured(&model, w).map_err(err)?;
+    s.worker.refresh();
+    Ok(prefs)
+}
+
 #[tauri::command]
 pub fn set_charger(app: AppHandle, s: State<'_, SharedState>, w: Option<f64>) -> Res<Option<f64>> {
     let r = s.engine.lock().unwrap().set_charger(w).map_err(err)?;

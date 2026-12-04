@@ -42,8 +42,20 @@ pub struct Settings {
     pub names: BTreeMap<String, String>,
     pub muted: Vec<String>,
     pub dismissed: Vec<String>,
+    /// Sortie vidéo → (prise, indiquée par l'utilisateur ?) : voir `ports::Memory`
+    pub outputs: BTreeMap<String, (String, bool)>,
+    /// Modèle d'écran → (consommation mesurée en watts, date)
+    pub measured: BTreeMap<String, (f64, String)>,
     extra: Map<String, Value>,
 }
+
+fn valid_output(key: &str) -> bool {
+    (1..=32).contains(&key.len()) && key.chars().all(|c| c.is_ascii_alphanumeric())
+}
+fn valid_target(to: &str) -> bool {
+    to == "other" || ((to.starts_with("port:") || to.starts_with("dock:")) && to.len() > 5 && valid_id(to))
+}
+const MAX_SCREEN_W: f64 = 200.0;
 
 impl Default for Settings {
     fn default() -> Self {
@@ -88,7 +100,27 @@ impl Settings {
                 .collect(),
             _ => BTreeMap::new(),
         };
+        let outputs = match m.remove("outputs") {
+            Some(Value::Object(o)) => o
+                .into_iter()
+                .filter_map(|(k, v)| Some((k, (v.get("to")?.as_str()?.to_string(), v.get("user").and_then(Value::as_bool).unwrap_or(false)))))
+                .filter(|(k, (to, _))| valid_output(k) && valid_target(to))
+                .take(MAX_ENTRIES)
+                .collect(),
+            _ => BTreeMap::new(),
+        };
+        let measured = match m.remove("measured") {
+            Some(Value::Object(o)) => o
+                .into_iter()
+                .filter_map(|(k, v)| Some((k, (v.get("w")?.as_f64()?, v.get("at").and_then(Value::as_str).unwrap_or("").to_string()))))
+                .filter(|(k, (w, _))| valid_id(k) && k.len() <= 64 && (0.0..=MAX_SCREEN_W).contains(w))
+                .take(MAX_ENTRIES)
+                .collect(),
+            _ => BTreeMap::new(),
+        };
         Settings {
+            outputs,
+            measured,
             charger_w,
             draws,
             lang,
@@ -117,6 +149,8 @@ impl Settings {
         m.insert("names".into(), json!(self.names));
         m.insert("muted".into(), json!(self.muted));
         m.insert("dismissed".into(), json!(self.dismissed));
+        m.insert("outputs".into(), Value::Object(self.outputs.iter().map(|(k, (to, user))| (k.clone(), json!({ "to": to, "user": user }))).collect()));
+        m.insert("measured".into(), Value::Object(self.measured.iter().map(|(k, (w, at))| (k.clone(), json!({ "w": w, "at": at }))).collect()));
         Value::Object(m)
     }
 }
@@ -185,7 +219,8 @@ impl Engine {
     pub fn apply(&mut self, mut next: Snapshot) -> Vec<Value> {
         // Garde-fou : seuls les appareils réellement connectés et externes
         next.devices.retain(|d| d.status != "paired" && !d.tags.iter().any(|t| t == "internal" || t == "virtual"));
-        ports::enrich(&mut next);
+        let learned = ports::enrich_with(&mut next, &self.memory());
+        self.learn(learned);
         self.apply_names(&mut next);
         self.enrich_power(&mut next, true);
         let events = match &self.snapshot {
@@ -201,6 +236,72 @@ impl Engine {
         }
         self.snapshot = Some(next);
         events
+    }
+
+    fn memory(&self) -> ports::Memory {
+        ports::Memory { outputs: self.settings.outputs.clone(), measured: self.settings.measured.clone() }
+    }
+
+    /// Mémorise les sorties vidéo reconnues sur un indice sûr (jamais à la place d'un choix de l'utilisateur)
+    fn learn(&mut self, learned: Vec<(String, String)>) {
+        let mut changed = false;
+        for (out, to) in learned {
+            if !valid_output(&out) || !valid_target(&to) {
+                continue;
+            }
+            match self.settings.outputs.get(&out) {
+                Some((_, true)) => continue,
+                Some((t, false)) if *t == to => continue,
+                None if self.settings.outputs.len() >= MAX_ENTRIES => continue,
+                _ => {}
+            }
+            self.settings.outputs.insert(out, (to, false));
+            changed = true;
+        }
+        if changed {
+            self.save_settings();
+        }
+    }
+
+    /// L'utilisateur indique où passe une sortie vidéo (`None` : laisser PrimaPorts deviner).
+    /// Prise d'effet à la collecte suivante.
+    pub fn set_output(&mut self, key: &str, to: Option<&str>) -> Result<Value, &'static str> {
+        if !valid_output(key) || to.is_some_and(|t| !valid_target(t)) {
+            return Err("invalid-output");
+        }
+        match to {
+            None => {
+                self.settings.outputs.remove(key);
+            }
+            Some(t) => {
+                if !self.settings.outputs.contains_key(key) && self.settings.outputs.len() >= MAX_ENTRIES {
+                    return Err("invalid-output");
+                }
+                self.settings.outputs.insert(key.into(), (t.into(), true));
+            }
+        }
+        self.save_settings();
+        Ok(self.prefs())
+    }
+
+    /// Consommation d'un modèle d'écran mesurée sur batterie (`None` : l'oublier). Prise d'effet à la collecte suivante.
+    pub fn set_measured(&mut self, model: &str, w: Option<f64>) -> Result<Value, &'static str> {
+        if !valid_id(model) || model.len() > 64 || w.is_some_and(|w| !(0.0..=MAX_SCREEN_W).contains(&w)) {
+            return Err("invalid-measure");
+        }
+        match w {
+            None => {
+                self.settings.measured.remove(model);
+            }
+            Some(w) => {
+                if !self.settings.measured.contains_key(model) && self.settings.measured.len() >= MAX_ENTRIES {
+                    return Err("invalid-measure");
+                }
+                self.settings.measured.insert(model.into(), ((w * 10.0).round() / 10.0, crate::model::now_iso()));
+            }
+        }
+        self.save_settings();
+        Ok(self.prefs())
     }
 
     fn apply_names(&self, s: &mut Snapshot) {
@@ -253,6 +354,7 @@ impl Engine {
         json!({
             "notify": s.notify, "notifyPlug": s.notify_plug, "notifyAdvice": s.notify_advice, "advice": s.advice,
             "shortcut": s.shortcut, "names": s.names, "muted": s.muted, "dismissed": s.dismissed,
+            "outputs": s.outputs.iter().filter(|(_, (_, user))| *user).map(|(k, (to, _))| (k.clone(), json!(to))).collect::<Map<String, Value>>(),
         })
     }
 
@@ -460,7 +562,7 @@ mod tests {
     #[test]
     fn preferences_validees() {
         let mut e = Engine::open(tmpdir());
-        assert_eq!(e.prefs(), json!({ "notify": true, "notifyPlug": true, "notifyAdvice": true, "advice": true, "shortcut": null, "names": {}, "muted": [], "dismissed": [] }));
+        assert_eq!(e.prefs(), json!({ "notify": true, "notifyPlug": true, "notifyAdvice": true, "advice": true, "shortcut": null, "names": {}, "muted": [], "dismissed": [], "outputs": {} }));
         assert_eq!(e.set_pref("notifyPlug", &json!(false)).unwrap()["notifyPlug"], false);
         assert_eq!(e.set_pref("shortcut", &json!("CommandOrControl+Alt+P")).unwrap()["shortcut"], "CommandOrControl+Alt+P");
         assert_eq!(e.set_pref("shortcut", &json!("Ctrl+Alt+Delete")), Err("invalid-pref"));
@@ -535,5 +637,27 @@ mod tests {
         let ev = diff(&snap(vec![]), &snap(vec![wifi, cell, tether]));
         assert_eq!(ev.len(), 1, "seul le partage de connexion par câble est un branchement");
         assert_eq!(ev[0]["id"], "NET:{T}");
+    }
+
+    #[test]
+    fn sorties_video_apprises_et_choix_de_l_utilisateur() {
+        let dir = tmpdir();
+        let mut e = Engine::open(&dir);
+        e.learn(vec![("a1b2c3".into(), "port:HUB|1".into()), ("bad key".into(), "port:X".into()), ("ffff".into(), "nulle part".into())]);
+        assert_eq!(e.settings.outputs.len(), 1);
+        assert_eq!(e.prefs()["outputs"], json!({}), "appris : pas un choix de l'utilisateur");
+        // Choix de l'utilisateur : jamais remplacé par ce que l'application apprend
+        assert_eq!(e.set_output("a1b2c3", Some("other")).unwrap()["outputs"]["a1b2c3"], "other");
+        e.learn(vec![("a1b2c3".into(), "port:HUB|2".into())]);
+        assert_eq!(e.settings.outputs["a1b2c3"], ("other".to_string(), true));
+        assert_eq!(e.set_output("a1b2c3", Some("ailleurs")), Err("invalid-output"));
+        assert_eq!(e.set_measured("DELA1B2", Some(6.44)).map(|_| ()), Ok(()));
+        assert_eq!(e.set_measured("DELA1B2", Some(1000.0)), Err("invalid-measure"));
+        let e2 = Engine::open(&dir);
+        assert_eq!(e2.settings.outputs["a1b2c3"], ("other".to_string(), true));
+        assert_eq!(e2.settings.measured["DELA1B2"].0, 6.4);
+        let mut e3 = Engine::open(&dir);
+        e3.set_output("a1b2c3", None).unwrap();
+        assert!(e3.settings.outputs.is_empty());
     }
 }

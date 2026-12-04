@@ -60,3 +60,18 @@ fn debit_en_direct_releve_rapide() {
         assert!(s.devices.iter().any(|d| d.id == x.id), "connexion {} absente des appareils", x.id);
     }
 }
+
+#[test]
+fn alimentation_instantanee_et_sorties_video() {
+    use primaports_core::collect::system::{display_targets, power_now};
+    let p = power_now();
+    eprintln!("alimentation : secteur {}, batterie {}, {:?} W", p.on_ac, p.has_battery, p.draw_w);
+    assert!(p.draw_w.is_none() || (!p.on_ac && p.has_battery));
+    // Sortie vidéo : empreinte de 12 caractères hexadécimaux, stable d'une lecture à l'autre
+    let a = display_targets();
+    let b = display_targets();
+    for t in &a {
+        assert!(t.output.is_empty() || (t.output.len() == 12 && t.output.chars().all(|c| c.is_ascii_hexdigit())), "{}", t.output);
+        assert_eq!(b.iter().find(|x| x.instance == t.instance).map(|x| &x.output), Some(&t.output));
+    }
+}

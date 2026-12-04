@@ -18,6 +18,19 @@ pub struct Target {
     /// D3DKMDT_VIDEO_OUTPUT_TECHNOLOGY (10 DisplayPort, 5 HDMI, 0x80000000 interne…)
     pub tech: u32,
     pub friendly: String,
+    /// Sortie vidéo du PC qui porte l'écran (carte graphique + connecteur) : toujours la même prise physique,
+    /// quel que soit l'écran branché. Empreinte courte, sans rien d'identifiant.
+    pub output: String,
+}
+
+/// Empreinte FNV-1a 64 bits (12 caractères hexadécimaux)
+pub fn fingerprint(text: &str) -> String {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for b in text.to_lowercase().bytes() {
+        h ^= b as u64;
+        h = h.wrapping_mul(0x0100_0000_01b3);
+    }
+    format!("{:012x}", h & 0xFFFF_FFFF_FFFF)
 }
 
 /// Écrans branchés (actifs ou non dans le bureau) et leur type de liaison
@@ -51,7 +64,13 @@ pub fn display_targets() -> Vec<Target> {
             if out.iter().any(|t| t.instance.eq_ignore_ascii_case(&instance)) {
                 continue; // même écran vu par plusieurs chemins
             }
-            out.push(Target { instance, tech: name.outputTechnology as u32, friendly: from_wide(&name.monitorFriendlyDeviceName) });
+            let mut adapter: DISPLAYCONFIG_ADAPTER_NAME = std::mem::zeroed();
+            adapter.header.r#type = DISPLAYCONFIG_DEVICE_INFO_GET_ADAPTER_NAME;
+            adapter.header.size = std::mem::size_of::<DISPLAYCONFIG_ADAPTER_NAME>() as u32;
+            adapter.header.adapterId = p.targetInfo.adapterId;
+            let adapter_path = if DisplayConfigGetDeviceInfo(&mut adapter.header) == 0 { from_wide(&adapter.adapterDevicePath) } else { String::new() };
+            let output = if adapter_path.is_empty() { String::new() } else { fingerprint(&format!("{adapter_path}|{}|{}", name.outputTechnology, name.connectorInstance)) };
+            out.push(Target { instance, tech: name.outputTechnology as u32, friendly: from_wide(&name.monitorFriendlyDeviceName), output });
         }
     }
     out
@@ -79,6 +98,26 @@ pub fn system_power() -> SYSTEM_POWER_STATUS {
     let mut s: SYSTEM_POWER_STATUS = unsafe { std::mem::zeroed() };
     unsafe { GetSystemPowerStatus(&mut s) };
     s
+}
+
+/// Relevé instantané de l'alimentation : sert à mesurer la consommation d'un écran (une lecture par seconde,
+/// seulement pendant la mesure demandée par l'utilisateur)
+#[derive(serde::Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct PowerNow {
+    #[serde(rename = "onAC")]
+    pub on_ac: bool,
+    pub has_battery: bool,
+    /// Consommation du PC sur batterie (W)
+    pub draw_w: Option<f64>,
+}
+
+pub fn power_now() -> PowerNow {
+    let sp = system_power();
+    let on_ac = sp.ACLineStatus == 1;
+    let has_battery = sp.BatteryFlag != 255 && sp.BatteryFlag & 128 == 0;
+    let draw_w = if has_battery && !on_ac { battery().and_then(|b| b.rate).filter(|r| *r < 0).map(|r| (-r as f64 / 100.0).round() / 10.0) } else { None };
+    PowerNow { on_ac, has_battery, draw_w }
 }
 
 const IOCTL_BATTERY_QUERY_TAG_: u32 = 0x294040;

@@ -37,6 +37,9 @@ pub struct Device {
     /// Surnom donné par l'utilisateur
     #[serde(skip_serializing_if = "Option::is_none")]
     pub alias: Option<String>,
+    /// Écran : sortie vidéo du PC qui le porte (empreinte de la carte graphique et du connecteur)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub output: Option<String>,
 }
 
 impl Device {

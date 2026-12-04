@@ -2,6 +2,26 @@
 //! Le collecteur remonte des faits bruts ; ce module en déduit quelle prise USB‑C porte un écran DisplayPort,
 //! ce que chaque prise fournit comme courant, et ce qui ralentit un appareil.
 use crate::model::{Advice, Device, Link, Snapshot};
+use serde_json::json;
+use std::collections::BTreeMap;
+
+/// Ce que PrimaPorts retient d'une collecte à l'autre :
+/// - la prise USB‑C au bout de chaque sortie vidéo du PC (apprise sur un indice sûr, ou indiquée par l'utilisateur).
+///   Une sortie (carte graphique + connecteur) mène toujours à la même prise : tout écran qui y passe est sur cette prise ;
+/// - la consommation mesurée de chaque modèle d'écran.
+#[derive(Default, Clone, Debug)]
+pub struct Memory {
+    /// sortie → (« port:<prise> » écran directement sur la prise, « dock:<prise> » sur la station de cette prise,
+    /// « other » prise DisplayPort / HDMI du PC ; indiqué par l'utilisateur ?)
+    pub outputs: BTreeMap<String, (String, bool)>,
+    /// modèle d'écran → (watts, date de la mesure)
+    pub measured: BTreeMap<String, (f64, String)>,
+}
+impl Memory {
+    fn output_of(&self, d: &Device) -> Option<&(String, bool)> {
+        self.outputs.get(d.output.as_deref()?)
+    }
+}
 
 /// Fabricant d'un écran (code EDID à 3 lettres) → identifiant USB du même fabricant (hub intégré à l'écran)
 pub fn edid_to_usb(vendor: &str) -> Option<&'static str> {
@@ -67,6 +87,16 @@ pub fn usbc_candidates(s: &Snapshot, docks: &[String]) -> Vec<usize> {
         .collect()
 }
 
+/// Un appareil ordinaire (clé, souris…) est branché directement sur la prise : aucun écran ne peut y passer
+fn ordinary_occupant(s: &Snapshot, pi: usize) -> bool {
+    s.ports[pi].device_id.as_deref().and_then(|id| s.device(id)).is_some_and(|o| !via_hub(o) && !matches!(o.category.as_str(), "display" | "dock"))
+}
+
+/// Consommation mesurée d'un écran (watts), s'il en a une
+pub fn measured_w(d: &Device) -> Option<f64> {
+    d.info.iter().find(|(k, _)| k == "measured").and_then(|(_, v)| v.get("w")?.as_f64())
+}
+
 fn attach_display(s: &mut Snapshot, di: usize, pi: usize, note: &str) {
     let (pid, ptype) = (s.ports[pi].id.clone(), s.ports[pi].kind.clone());
     let d = &mut s.devices[di];
@@ -109,7 +139,8 @@ fn model_tokens(name: &str) -> Vec<String> {
 /// Relie les écrans DisplayPort / USB4 à la prise USB‑C qui les porte (ou à la station d'accueil), et les écrans
 /// DisplayLink à leur adaptateur. Seulement sur un indice sûr : Windows ne dit pas par quelle prise passe l'image,
 /// et un écran branché directement sur une autre prise USB‑C (ou un port DisplayPort) ne laisse souvent aucune trace USB.
-pub fn link_displays(s: &mut Snapshot, docks: &[String]) {
+/// Renvoie les sorties vidéo reconnues sur un indice sûr (sortie → prise), que l'application mémorise.
+pub fn link_displays(s: &mut Snapshot, docks: &[String], mem: &Memory) -> Vec<(String, String)> {
     let displays: Vec<usize> = (0..s.devices.len()).filter(|&i| s.devices[i].category == "display" && s.devices[i].port_ref.is_none() && s.devices[i].dock.is_none()).collect();
     let is_dock = |s: &Snapshot, pi: usize| docks.contains(&s.ports[pi].id);
     let video = |s: &Snapshot, di: usize| matches!(s.devices[di].connection.as_str(), "dp" | "dp-usb4") && s.devices[di].port_ref.is_none() && s.devices[di].dock.is_none();
@@ -139,9 +170,38 @@ pub fn link_displays(s: &mut Snapshot, docks: &[String]) {
             attach_display(s, di, pi, plain(s, di, "usbc-dp-alt"));
         }
     }
-    let left: Vec<usize> = displays.iter().copied().filter(|&di| video(s, di)).collect();
+    // Sorties reconnues sur un indice sûr : mémorisées, elles serviront quand l'écran n'en laissera aucun
+    let mut learned = Vec::new();
+    for &di in &displays {
+        let d = &s.devices[di];
+        if let (Some(out), Some(pid)) = (d.output.clone(), d.port_ref.clone()) {
+            learned.push((out, format!("{}:{pid}", if docks.contains(&pid) { "dock" } else { "port" })));
+        }
+    }
+    // Sortie déjà connue : apprise plus tôt, ou indiquée par l'utilisateur dans la fiche de l'écran
+    for &di in &displays {
+        if !video(s, di) {
+            continue;
+        }
+        let Some((to, user)) = mem.output_of(&s.devices[di]).cloned() else { continue };
+        if to == "other" {
+            let d = &mut s.devices[di];
+            d.info.retain(|(k, _)| k != "note");
+            d.info.push(("note".into(), "pc-port".into()));
+            continue;
+        }
+        let pid = to.split_once(':').map_or("", |(_, p)| p);
+        let Some(pi) = s.ports.iter().position(|p| p.id == pid && p.kind == "usb-c") else { continue };
+        if ordinary_occupant(s, pi) {
+            continue; // une clé y est branchée directement : l'écran n'est plus là
+        }
+        let note = if is_dock(s, pi) { "usbc-dock" } else if user { "usbc-dp-user" } else { plain(s, di, "usbc-dp-known") };
+        attach_display(s, di, pi, note);
+    }
+    let left: Vec<usize> = displays.iter().copied().filter(|&di| video(s, di) && s.devices[di].info_str("note") != Some("pc-port")).collect();
     let tb: Vec<String> = s.devices.iter().filter(|d| d.category == "dock" && d.connection == "thunderbolt").map(|d| d.id.clone()).collect();
-    let any_dock = !docks.is_empty() || !tb.is_empty();
+    // Une station sur une prise USB‑A (DisplayLink) ne transporte pas d'image DisplayPort
+    let any_dock = docks.iter().any(|id| s.ports.iter().any(|p| &p.id == id && p.kind == "usb-c")) || !tb.is_empty();
     // 3. Sans station : un seul écran restant et une seule prise USB‑C tenue par un hub, très probablement lui
     let hubs: Vec<usize> = usbc_candidates(s, docks).into_iter().filter(|&pi| s.ports[pi].link.as_ref().unwrap().hub && s.ports[pi].display.is_none()).collect();
     if !any_dock && left.len() == 1 && hubs.len() == 1 {
@@ -164,11 +224,31 @@ pub fn link_displays(s: &mut Snapshot, docks: &[String]) {
             _ => {}
         }
     }
-    // 5. Avec une station, un écran DisplayPort sans autre indice peut être sur la station comme sur une prise du PC
+    // 5. PC portable : il n'a presque jamais de prise DisplayPort, l'image passe par une prise USB‑C (mode alternatif).
+    //    Une seule prise USB‑C libre et pas de station : c'est elle. Sinon l'écran est « en USB‑C » sans prise précise
+    let left: Vec<usize> = left.into_iter().filter(|&di| s.devices[di].port_ref.is_none() && s.devices[di].dock.is_none()).collect();
+    if s.power.has_battery {
+        let free: Vec<usize> = (0..s.ports.len()).filter(|&pi| s.ports[pi].kind == "usb-c" && !docks.contains(&s.ports[pi].id) && s.ports[pi].display.is_none() && !ordinary_occupant(s, pi)).collect();
+        for &di in &left {
+            if s.devices[di].connection != "dp" {
+                continue;
+            }
+            if !any_dock && free.len() == 1 && s.ports[free[0]].display.is_none() {
+                attach_display(s, di, free[0], "usbc-dp-probable");
+            } else if any_dock || !free.is_empty() {
+                let d = &mut s.devices[di];
+                d.port_type = Some("usb-c".into());
+                d.info.retain(|(k, _)| k != "note");
+                d.info.push(("note".into(), if any_dock { "usbc-or-dock" } else { "usbc-which" }.into()));
+                d.info.push(("supply".into(), "usbc-pd".into()));
+            }
+        }
+    }
+    // 6. Avec une station, un écran DisplayPort sans autre indice peut être sur la station comme sur une prise du PC
     if any_dock {
         for &di in &left {
             let d = &mut s.devices[di];
-            if d.port_ref.is_none() && d.dock.is_none() {
+            if d.port_ref.is_none() && d.dock.is_none() && !matches!(d.info_str("note"), Some("usbc-or-dock" | "usbc-which")) {
                 d.info.retain(|(k, _)| k != "note");
                 d.info.push(("note".into(), "usbc-or-dock".into()));
             }
@@ -192,20 +272,23 @@ pub fn link_displays(s: &mut Snapshot, docks: &[String]) {
         d.dock = a.dock;
         d.info.push(("via".into(), a.name.into()));
     }
+    learned
 }
 
 /// Station d'accueil (ou adaptateur multiport) : un hub branché directement sur une prise du PC, avec au moins un
 /// élément qu'un simple hub n'a pas : appareil « Billboard » (sortie vidéo USB‑C), carte réseau, adaptateur
 /// DisplayLink. Le hub d'un écran (un appareil de son fabricant ou à son nom y est branché) n'est pas une station : il appartient à l'écran.
 /// Renvoie les prises qui portent une station ; la station devient un appareil de la liste.
-pub fn detect_docks(s: &mut Snapshot) -> Vec<String> {
+pub fn detect_docks(s: &mut Snapshot, mem: &Memory) -> Vec<String> {
+    // Prises où l'utilisateur a dit qu'un écran est branché directement : le hub qui s'y trouve est celui de l'écran
+    let screen_ports: Vec<String> = s.devices.iter().filter_map(|d| mem.output_of(d)).filter(|(_, user)| *user).filter_map(|(to, _)| to.strip_prefix("port:").map(String::from)).collect();
     let mut found = Vec::new();
     let mut created: Vec<Device> = Vec::new();
     for p in &s.ports {
         let Some(l) = p.link.as_ref().filter(|l| l.hub) else { continue };
         let monitor = s.devices.iter().any(|d| monitor_owns(d, l));
         let named = l.name.as_deref().map(dock_model).filter(|n| !n.is_empty()).or_else(|| l.parts.iter().map(|p| dock_model(p)).find(|n| !n.is_empty()));
-        if monitor && named.is_none() {
+        if (monitor || screen_ports.contains(&p.id)) && named.is_none() {
             continue; // sauf si le hub se dit station (« ThinkPad Dock » avec un écran ThinkVision)
         }
         let members: Vec<&Device> = s.devices.iter().filter(|d| d.port_ref.as_deref() == Some(p.id.as_str()) && via_hub(d)).collect();
@@ -286,7 +369,7 @@ fn attach_to_docks(s: &mut Snapshot, docks: &[String]) {
         if docks.contains(&s.ports[pi].id) || !l.hub {
             continue;
         }
-        if !s.device(&display).is_some_and(|d| monitor_owns(d, &l)) {
+        if !s.device(&display).is_some_and(|d| monitor_owns(d, &l) || d.info_str("note") == Some("usbc-dp-user")) {
             continue;
         }
         let port_id = s.ports[pi].id.clone();
@@ -311,6 +394,10 @@ pub fn compute_power(s: &mut Snapshot) {
                     w += dw;
                 }
             }
+            // Écran alimenté par le PC (consommation mesurée sur batterie) ; sur une station, c'est elle qui l'alimente
+            if d.port_ref.as_deref() == Some(&id) && d.category == "display" && d.dock.is_none() {
+                w += measured_w(d).unwrap_or(0.0);
+            }
         }
         s.ports[i].watts = if w > 0.0 { Some(round2(w)) } else { None };
         total += w;
@@ -321,6 +408,9 @@ pub fn compute_power(s: &mut Snapshot) {
             if let Some(dw) = d.watts {
                 total += dw;
             }
+        }
+        if d.port_ref.is_none() && d.dock.is_none() && d.category == "display" {
+            total += measured_w(d).unwrap_or(0.0);
         }
     }
     s.power.usb_w = (total * 10.0).round() / 10.0;
@@ -408,11 +498,23 @@ pub fn compute_advice(s: &mut Snapshot) {
 
 /// Complète un instantané du collecteur
 pub fn enrich(s: &mut Snapshot) {
-    let docks = detect_docks(s);
-    link_displays(s, &docks);
+    enrich_with(s, &Memory::default());
+}
+
+/// Comme `enrich`, avec ce que l'application a retenu (sorties vidéo, consommation des écrans).
+/// Renvoie les sorties vidéo reconnues sur un indice sûr, à mémoriser.
+pub fn enrich_with(s: &mut Snapshot, mem: &Memory) -> Vec<(String, String)> {
+    let docks = detect_docks(s, mem);
+    let learned = link_displays(s, &docks, mem);
     attach_to_docks(s, &docks);
+    for d in s.devices.iter_mut().filter(|d| d.category == "display") {
+        if let Some((w, at)) = d.info_str("model").and_then(|m| mem.measured.get(m)).cloned() {
+            d.info.push(("measured".into(), json!({ "w": w, "at": at })));
+        }
+    }
     compute_power(s);
     compute_advice(s);
+    learned
 }
 
 #[cfg(test)]
@@ -737,5 +839,101 @@ mod tests {
         assert_eq!(dock_model("USB-C Docking Station USB3.0 Hub"), "USB-C Docking Station");
         assert_eq!(dock_model("Wireless Controller PlayStation 5"), "");
         assert_eq!(dock_model("USB3.0 Hub"), "");
+    }
+
+    fn mem(outputs: &[(&str, &str, bool)]) -> Memory {
+        Memory { outputs: outputs.iter().map(|(k, to, u)| (k.to_string(), (to.to_string(), *u))).collect(), ..Default::default() }
+    }
+    fn on(mut d: Device, output: &str) -> Device {
+        d.output = Some(output.into());
+        d
+    }
+    fn laptop(ports: Vec<Port>, devices: Vec<Device>, m: &Memory) -> (Snapshot, Vec<(String, String)>) {
+        let mut s = Snapshot { ports, devices, ..Default::default() };
+        s.power.has_battery = true;
+        let learned = enrich_with(&mut s, m);
+        (s, learned)
+    }
+
+    #[test]
+    fn ecran_portable_sans_trace_usb_sur_un_pc_portable() {
+        // Écran portable alimenté par le PC : ni hub ni Billboard. Une seule prise USB‑C libre : c'est elle
+        let (s, learned) = laptop(vec![port("a1", "usb-a", None, None), port("c1", "usb-c", None, None)], vec![on(display("D", "AOC", "dp"), "o1")], &Memory::default());
+        let d = s.device("D").unwrap();
+        assert_eq!((d.port_ref.as_deref(), d.port_type.as_deref()), (Some("c1"), Some("usb-c")));
+        assert!(has(d, "usbc-dp-probable"));
+        assert!(learned.is_empty(), "une supposition ne s'apprend pas");
+        // Deux prises USB‑C libres (l'une sert peut-être au chargeur) : « USB‑C », sans prise précise
+        let ports = vec![port("c1", "usb-c", None, None), port("c2", "usb-c", None, None), port("c3", "usb-c", None, Some("K"))];
+        let mut key = usb("K", "c3", 0.5);
+        key.category = "storage".into();
+        let (s, _) = laptop(ports.clone(), vec![on(display("D", "AOC", "dp"), "o1"), key.clone()], &Memory::default());
+        let d = s.device("D").unwrap();
+        assert_eq!((d.port_ref.as_deref(), d.port_type.as_deref()), (None, Some("usb-c")));
+        assert!(has(d, "usbc-which") && !has(d, "usbc-dp"));
+        // L'utilisateur indique c2 : retenu
+        let (s, _) = laptop(ports.clone(), vec![on(display("D", "AOC", "dp"), "o1"), key.clone()], &mem(&[("o1", "port:c2", true)]));
+        let d = s.device("D").unwrap();
+        assert_eq!(d.port_ref.as_deref(), Some("c2"));
+        assert!(has(d, "usbc-dp-user"));
+        // … ou une prise DisplayPort du PC
+        let (s, _) = laptop(ports.clone(), vec![on(display("D", "AOC", "dp"), "o1"), key.clone()], &mem(&[("o1", "other", true)]));
+        let d = s.device("D").unwrap();
+        assert_eq!((d.port_ref.as_deref(), d.port_type.as_deref()), (None, Some("dp")));
+        assert!(has(d, "pc-port"));
+        // Mémoire qui désigne une prise où une clé est branchée directement : ignorée
+        let (s, _) = laptop(ports, vec![on(display("D", "AOC", "dp"), "o1"), key], &mem(&[("o1", "port:c3", false)]));
+        assert_eq!(s.device("D").unwrap().port_ref, None);
+        // PC fixe : pas de supposition
+        let s = snap(vec![port("c1", "usb-c", None, None)], vec![display("D", "AOC", "dp")]);
+        assert!(has(s.device("D").unwrap(), "usbc-dp"));
+    }
+
+    #[test]
+    fn sortie_apprise_puis_reconnue_sans_indice() {
+        // 1re fois : écran Dell avec son hub sur c2 → sortie o2 = c2
+        let ports = vec![port("c1", "usb-c", Some(Link { billboard: true, ..hub("2109") }), None), port("c2", "usb-c", Some(Link { billboard: true, ..hub("413C") }), None)];
+        let (_, learned) = laptop(ports, vec![on(display("D", "DEL", "dp"), "o2"), nic("NET", "c1")], &Memory::default());
+        assert_eq!(learned, vec![("o2".to_string(), "port:c2".to_string())]);
+        // Plus tard, un écran portable sans trace USB sur la même sortie, avec la station sur c1 : c'est c2, pas la station
+        let ports = vec![port("c1", "usb-c", Some(Link { billboard: true, ..hub("2109") }), None), port("c2", "usb-c", None, None)];
+        let (s, _) = laptop(ports.clone(), vec![on(display("P", "AOC", "dp"), "o2"), nic("NET", "c1")], &mem(&[("o2", "port:c2", false)]));
+        let p = s.device("P").unwrap();
+        assert_eq!((p.port_ref.as_deref(), p.dock.as_deref()), (Some("c2"), None));
+        assert!(has(p, "usbc-dp-known"));
+        // Sans mémoire : « sur la station ou sur le PC », mais en USB‑C de toute façon (PC portable)
+        let (s, _) = laptop(ports.clone(), vec![on(display("P", "AOC", "dp"), "o2"), nic("NET", "c1")], &Memory::default());
+        let p = s.device("P").unwrap();
+        assert_eq!((p.port_ref.as_deref(), p.port_type.as_deref()), (None, Some("usb-c")));
+        assert!(has(p, "usbc-or-dock"));
+        // La station est branchée sur c2 cette fois : la sortie o2 mène à la station
+        let ports = vec![port("c1", "usb-c", None, None), port("c2", "usb-c", Some(Link { billboard: true, ..hub("2109") }), None)];
+        let (s, _) = laptop(ports, vec![on(display("P", "AOC", "dp"), "o2"), nic("NET", "c2")], &mem(&[("o2", "port:c2", false)]));
+        let dock = dock_of(&s)[0].id.clone();
+        assert_eq!(s.device("P").unwrap().dock.as_deref(), Some(dock.as_str()));
+    }
+
+    #[test]
+    fn hub_generique_d_ecran_designe_par_l_utilisateur() {
+        // Hub générique avec Billboard et Ethernet : pris pour une station… sauf si l'utilisateur dit que l'écran y est branché directement
+        let l = Link { billboard: true, ..hub("05E3") };
+        let (s, _) = laptop(vec![port("c1", "usb-c", Some(l.clone()), None)], vec![on(display("D", "XYZ", "dp"), "o1"), nic("NET", "c1")], &Memory::default());
+        assert_eq!(dock_of(&s).len(), 1);
+        let (s, _) = laptop(vec![port("c1", "usb-c", Some(l), None)], vec![on(display("D", "XYZ", "dp"), "o1"), nic("NET", "c1")], &mem(&[("o1", "port:c1", true)]));
+        assert!(dock_of(&s).is_empty());
+        assert_eq!(s.device("D").unwrap().port_ref.as_deref(), Some("c1"));
+        assert_eq!(s.device("NET").unwrap().dock.as_deref(), Some("D"), "Ethernet de l'écran");
+    }
+
+    #[test]
+    fn consommation_mesuree_d_un_ecran() {
+        let mut m = Memory::default();
+        m.measured.insert("AOC1234".into(), (6.5, "2026-12-04T10:00:00Z".into()));
+        let (s, _) = laptop(vec![port("c1", "usb-c", None, Some("M"))], vec![on(display("D", "AOC", "dp"), "o1"), usb("M", "c1", 0.5)], &m);
+        assert_eq!(measured_w(s.device("D").unwrap()), Some(6.5));
+        assert_eq!((s.device("D").unwrap().port_ref.as_deref(), s.power.usb_w), (None, 7.0), "souris sur c1 : écran sans prise connue, compté quand même");
+        let (s, _) = laptop(vec![port("c1", "usb-c", None, None)], vec![on(display("D", "AOC", "dp"), "o1")], &m);
+        assert_eq!(s.ports[0].watts, Some(6.5));
+        assert_eq!(s.power.usb_w, 6.5);
     }
 }

@@ -1,5 +1,14 @@
 # Journal des changements
 
+## 2.3.0 — Écrans USB‑C : la bonne prise, et leur consommation
+
+- **Écran USB‑C affiché en « DisplayPort » : corrigé.** Un écran portable (sans hub ni appareil USB) ne laisse aucune trace USB. Sur un PC portable, qui n'a presque jamais de prise DisplayPort, il est maintenant affiché en USB‑C : sur la seule prise USB‑C libre quand il n'y en a qu'une, sinon « par une des prises USB‑C ».
+- **« Branché sur » dans la fiche d'un écran** : choisissez la prise (une prise USB‑C du PC, la station d'accueil, ou une prise DisplayPort / HDMI). PrimaPorts retient la **sortie vidéo** du PC (carte graphique et connecteur), qui mène toujours à la même prise : tout écran branché ensuite au même endroit est reconnu, et s'il y a une station sur cette prise, l'écran est rangé dans la station.
+- **Apprentissage automatique** : quand un écran est reconnu sur un indice sûr (son hub, son Billboard), sa sortie vidéo est mémorisée. Un autre écran, sans aucune trace USB, branché plus tard sur la même prise est alors placé directement, même avec une station branchée à côté. Un choix fait par vous n'est jamais remplacé.
+- Le hub générique d'un écran que vous désignez comme « branché directement » n'est plus pris pour une station d'accueil.
+- Une station sur une prise USB‑A (DisplayLink) ne rend plus ambiguë la place d'un écran DisplayPort.
+- **Consommation d'un écran** : un écran portable sans alimentation tire son courant du PC, et Windows ne donne pas cette puissance. Le bouton « Mesurer sa consommation » de sa fiche la mesure sur batterie, guidé pas à pas (avec l'écran, puis sans) : environ une minute et demie. Le résultat est retenu pour ce modèle d'écran, affiché dans sa fiche et compté dans la puissance de la prise et des appareils USB.
+
 ## 2.2.0 — Réseau en direct, écrans mieux placés
 
 - **Débit en direct de toutes les connexions** : Ethernet (carte du PC, adaptateur ou station USB), Wi‑Fi, réseau mobile 4G/5G, partage de connexion d'un téléphone (USB ou Bluetooth). Chaque connexion affiche son débit reçu et envoyé, mis à jour chaque seconde, et sa fiche un graphique de la dernière minute avec la pointe.

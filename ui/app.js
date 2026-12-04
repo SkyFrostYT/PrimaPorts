@@ -352,8 +352,128 @@ function actions(d) {
     <button class="act" type="button" data-rename>${icon('pencil')}${esc(L.t('act.rename'))}</button>
     ${d.connection === 'wifi' || d.connection === 'cellular' ? '' /* jamais notifiés */ : `<button class="act" type="button" data-mute aria-pressed="${muted}">${icon(muted ? 'bell' : 'bellOff')}${esc(L.t(muted ? 'act.unmute' : 'act.mute'))}</button>`}
     ${d.category === 'storage' && d.eject ? `<button class="act" type="button" data-eject ${ejecting ? 'disabled' : ''}>${icon('eject')}${esc(L.t(ejecting ? 'act.ejecting' : 'act.eject'))}</button>` : ''}
+    ${d.category === 'display' && infoOf(d, 'model') && state.snap.power?.hasBattery && typeof api.powerNow === 'function'
+      ? `<button class="act" type="button" data-measure>${icon('battery')}${esc(L.t(infoOf(d, 'measured') ? 'act.remeasure' : 'act.measure'))}</button>` : ''}
+  </div>${outputPicker(d)}`;
+}
+
+// ------------------------------------------------------------------ prise d'un écran
+// Windows ne dit pas par quelle prise passe l'image d'un écran. L'utilisateur l'indique une fois : le moteur retient
+// la sortie vidéo du PC (carte graphique + connecteur), qui mène toujours à la même prise.
+function outputPicker(d) {
+  if (d.category !== 'display' || !d.output || !['dp', 'dp-usb4'].includes(d.connection) || typeof api.setOutput !== 'function') return '';
+  const s = state.snap, chosen = (state.prefs.outputs || {})[d.output] || '';
+  const place = p => L.portLabel(p) + (sideOf(p.id) ? ` (${L.t('map.where.' + sideOf(p.id))})` : '');
+  const opts = [['', L.t('out.auto')]];
+  for (const p of s.ports.filter(p => p.type === 'usb-c')) {
+    const dock = s.devices.find(x => x.category === 'dock' && x.portRef === p.id);
+    if (dock) {
+      opts.push(['dock:' + p.id, L.t('out.dock', { name: L.deviceName(dock), port: place(p) })]);
+      opts.push(['port:' + p.id, L.t('out.portDock', { port: place(p) })]);
+    } else opts.push(['port:' + p.id, L.t('out.port', { port: place(p) })]);
+  }
+  opts.push(['other', L.t('out.other')]);
+  if (chosen && !opts.some(([v]) => v === chosen)) opts.push([chosen, chosen]);   // prise absente aujourd'hui
+  return `<div class="out-pick">
+    <label>${esc(L.t('out.label'))}
+      <select data-output="${esc(d.output)}">${opts.map(([v, l]) => `<option value="${esc(v)}"${v === chosen ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>
+    </label>
+    <small>${esc(L.t('out.help'))}</small>
   </div>`;
 }
+async function setOutput(key, to) {
+  try { state.prefs = await api.setOutput(key, to); }   // nouvel instantané envoyé par le moteur juste après
+  catch (e) { toast(L.t('dev.error'), L.error(e)); }
+}
+
+// ------------------------------------------------------------------ consommation d'un écran
+// Windows ne donne pas la puissance qu'un écran tire de sa prise USB‑C. Sur batterie, elle se mesure : consommation
+// du PC avec l'écran, puis sans ; l'écart est celle de l'écran. Un relevé par seconde, seulement pendant la mesure.
+const MEASURE_S = 30, SETTLE_S = 8;
+let measure = null;   // { id, model, name, phase, t0, samples, withW, pcW, result }
+const measureDlg = document.getElementById('measureDlg');
+function startMeasure(id) {
+  const d = state.snap.devices.find(x => x.id === id);
+  if (!d || !measureDlg) return;
+  measure = { id, model: infoOf(d, 'model'), name: L.deviceName(d), phase: 'battery', t0: Date.now(), samples: [], withW: null, pcW: null, result: null, failed: 0 };
+  measure.timer = setInterval(measureTick, 1000);
+  paintMeasure();
+  if (!measureDlg.open) measureDlg.showModal();
+  measureTick();
+}
+function stopMeasure() {
+  if (measure) clearInterval(measure.timer);
+  measure = null;
+  if (measureDlg?.open) measureDlg.close();
+}
+const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
+async function measureTick() {
+  const m = measure;
+  if (!m || m.busy || m.phase === 'done' || m.phase === 'fail') return;
+  m.busy = true;
+  let p = null;
+  try { p = await api.powerNow(); } catch {}
+  m.busy = false;
+  if (measure !== m) return;
+  const now = Date.now(), present = state.snap.devices.some(x => x.id === m.id);
+  const onBattery = p && !p.onAC && p.hasBattery;
+  m.pcW = onBattery ? p.drawW : null;
+  if (p && !p.hasBattery) { m.phase = 'fail'; paintMeasure(); return; }
+  const go = phase => { m.phase = phase; m.t0 = now; m.samples = []; };
+  // Chargeur rebranché : la phase en cours reprend une fois sur batterie
+  if (!onBattery && m.phase !== 'battery' && m.phase !== 'unplug') go(m.withW == null ? 'battery' : 'battery2');
+  switch (m.phase) {
+    case 'battery': if (onBattery) go(present ? 'settle' : 'replug'); break;
+    case 'battery2': if (onBattery) go(present ? 'unplug' : 'settle2'); break;
+    case 'replug': if (present) go('settle'); break;
+    case 'settle': if (!present) go('replug'); else if (now - m.t0 >= SETTLE_S * 1000) go('with'); break;
+    case 'with':
+      if (!present) { go('replug'); break; }
+      if (m.pcW > 0) m.samples.push(m.pcW);
+      if (now - m.t0 >= MEASURE_S * 1000) {
+        if (m.samples.length < 5) { if (++m.failed > 2) m.phase = 'fail'; else go('with'); break; }
+        m.withW = avg(m.samples); go('unplug');
+      }
+      break;
+    case 'unplug': if (!present && onBattery) go('settle2'); break;
+    case 'settle2': if (present) go('unplug'); else if (now - m.t0 >= SETTLE_S * 1000) go('without'); break;
+    case 'without':
+      if (present) { go('unplug'); break; }
+      if (m.pcW > 0) m.samples.push(m.pcW);
+      if (now - m.t0 >= MEASURE_S * 1000 && m.samples.length >= 5) {
+        m.result = Math.max(0, Math.round((m.withW - avg(m.samples)) * 10) / 10);
+        m.phase = 'done';
+        clearInterval(m.timer);
+        api.setMeasured(m.model, m.result).then(p => { state.prefs = p; }).catch(e => toast(L.t('dev.error'), L.error(e)));
+      }
+      break;
+  }
+  paintMeasure();
+}
+function paintMeasure() {
+  const m = measure;
+  if (!m || !measureDlg) return;
+  const t = L.t;
+  const step = { battery: 0, replug: 1, settle: 1, with: 1, battery2: 2, unplug: 2, settle2: 2, without: 2, done: 3, fail: -1 }[m.phase];
+  const timed = { settle: SETTLE_S, with: MEASURE_S, settle2: SETTLE_S, without: MEASURE_S }[m.phase];
+  const pct = timed ? Math.min(100, Math.round((Date.now() - m.t0) / 10 / timed)) : m.phase === 'done' ? 100 : 0;
+  const text = m.phase === 'done' ? (m.result >= 0.5 ? t('me.done', { w: L.num(m.result) }) : t('me.none'))
+    : m.phase === 'fail' ? t('me.fail') : t('me.' + m.phase.replace(/2$/, ''));
+  const steps = ['battery', 'with', 'without'].map((k, i) => `<li class="${step > i ? 'ok' : step === i ? 'now' : ''}">${esc(t('me.step.' + k))}</li>`).join('');
+  measureDlg.innerHTML = `
+    <div class="sp-head"><h2 id="meTitle">${esc(t('me.title', { name: m.name }))}</h2>
+      <button class="icon-btn" type="button" data-close-measure aria-label="${esc(t('me.close'))}" title="${esc(t('me.close'))}"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="me-body">
+      ${m.phase === 'done' || m.phase === 'fail' ? '' : `<p class="muted">${esc(t('me.intro'))}</p>`}
+      <ol class="me-steps">${steps}</ol>
+      <p class="me-text ${m.phase === 'done' ? 'big' : ''}" role="status">${esc(text)}</p>
+      ${m.phase === 'done' && m.result >= 0.5 ? `<p class="muted">${esc(t('me.note'))}</p>` : ''}
+      ${m.phase !== 'done' && m.phase !== 'fail' ? `<div class="me-bar"><i style="width:${pct}%"></i></div>${m.pcW ? `<p class="muted">${esc(t('me.pc', { w: L.num(m.pcW) }))}</p>` : ''}` : ''}
+    </div>
+    <div class="sp-foot"><span></span><button class="link accent" type="button" data-close-measure>${esc(t(m.phase === 'done' || m.phase === 'fail' ? 'me.close' : 'me.cancel'))}</button></div>`;
+}
+measureDlg?.addEventListener('click', e => { if (e.target === measureDlg || e.target.closest('[data-close-measure]')) stopMeasure(); });
+measureDlg?.addEventListener('close', () => { if (measure) stopMeasure(); });
 
 function renderPower(p) {
   const t = L.t, num = L.num;
@@ -625,6 +745,7 @@ document.addEventListener('click', e => {
     else if (e.target.closest('[data-reset-name]')) saveName(id, '');
     else if (e.target.closest('[data-mute]')) api.setMuted(id, !isMuted(id)).then(p => { state.prefs = p; rerow(id); document.querySelector(`#dev-${CSS.escape(id)} [data-mute]`)?.focus(); });
     else if (e.target.closest('[data-eject]')) eject(id);
+    else if (e.target.closest('[data-measure]')) startMeasure(id);
     return;
   }
   const dismiss = e.target.closest('[data-dismiss]');
@@ -1116,3 +1237,8 @@ function moveSlot(key, side, before) {
 syncAnonymize();
 applyLang();
 load();
+
+document.addEventListener('change', e => {
+  const sel = e.target.closest('select[data-output]');
+  if (sel) setOutput(sel.dataset.output, sel.value || null);
+});

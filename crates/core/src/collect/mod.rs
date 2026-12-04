@@ -454,7 +454,7 @@ impl Collector {
         for t in system::display_targets() {
             let instance = node(&t.instance).map(|n| n.id.clone()).unwrap_or(t.instance.clone());
             let id = format!("{instance}_0"); // même identifiant que la version 1.x (nom WMI)
-            raw_displays.push(json!({ "instance": id, "tech": t.tech }));
+            raw_displays.push(json!({ "instance": id, "tech": t.tech, "output": t.output }));
             // Intégré (LVDS, eDP, UDI intégré, 0x80000000), virtuel (17) ou pas encore initialisé (-2) : ignoré
             if t.tech == 0x8000_0000 || t.tech == 0xFFFF_FFFE || matches!(t.tech, 6 | 11 | 13 | 17) {
                 continue;
@@ -483,6 +483,7 @@ impl Collector {
                 d.add_info("note", "usbc-dp");
             }
             d.port_type = Some(conn.into());
+            d.output = (!t.output.is_empty()).then(|| t.output.clone());
             devices.push(d);
         }
 
