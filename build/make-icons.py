@@ -34,14 +34,17 @@ def render(size: int) -> Image.Image:
 
 
 def main():
-    assets = ROOT / "app" / "assets"
-    assets.mkdir(parents=True, exist_ok=True)
-    render(256).save(assets / "icon.png")
-    render(16).save(assets / "tray.png")
-    render(32).save(assets / "tray@2x.png")
+    # Icônes de l'application Tauri (installeur, exe, fenêtre, zone de notification)
+    icons = ROOT / "src-tauri" / "icons"
+    icons.mkdir(parents=True, exist_ok=True)
+    render(32).save(icons / "32x32.png")
+    render(128).save(icons / "128x128.png")
+    render(256).save(icons / "128x128@2x.png")
+    render(256).save(icons / "icon.png")
+    render(32).save(icons / "tray.png")
     sizes = [16, 24, 32, 48, 64, 128, 256]
     big = render(256)
-    big.save(ROOT / "build" / "icon.ico", sizes=[(s, s) for s in sizes],
+    big.save(icons / "icon.ico", sizes=[(s, s) for s in sizes],
              append_images=[render(s) for s in sizes[:-1]])
     big.save(ROOT / "build" / "icon.png")
     print("icônes générées")

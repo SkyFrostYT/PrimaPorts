@@ -31,6 +31,8 @@ prise est utilisée, par quoi, à quelle vitesse et avec quelle puissance**.
 ## Fonctionnalités
 
 - **Prises du PC** : chaque prise occupée (USB‑A, USB‑C, HDMI, DisplayPort, jack, Ethernet, Bluetooth, alimentation) avec l'appareil qui y est branché.
+- **Réseau en direct** : toutes les connexions (Ethernet, Wi‑Fi, 4G/5G, partage de connexion d'un téléphone en USB ou Bluetooth) avec leur débit reçu et envoyé, mis à jour chaque seconde, et un graphique de la dernière minute dans leur fiche. Pour le Wi‑Fi : nom du réseau, signal, norme (Wi‑Fi 5, 6, 6E, 7), bande et canal.
+- **Stations d'accueil** : un dock USB‑C (Lenovo, Dell, HP, générique…), USB (DisplayLink) ou Thunderbolt apparaît comme un seul appareil, avec ses écrans, son Ethernet et ce qui est branché dessus rangés en dessous. Une seule notification quand on le branche ou le débranche.
 - **Appareils connectés** : souris, claviers, clés USB et disques, écrans, casques, téléphones… avec la prise exacte, la vitesse négociée (12 Mbit/s, 480 Mbit/s, 5 Gbit/s…) et la puissance que chaque appareil USB demande.
 - **Conseils** : PrimaPorts signale un appareil qui tourne moins vite qu'il ne le pourrait (SSD sur une prise USB 2, hub ou câble trop lent) en proposant une prise libre plus rapide, et une prise qui doit fournir plus de courant qu'elle n'en garantit (hub non alimenté chargé de disques).
 - **Schéma du PC** : placez une fois chaque prise sur le côté du PC où elle se trouve (glisser-déposer ou clavier) ; les prises libres et occupées se repèrent d'un coup d'œil, et les conseils disent « à droite », « à l'arrière »…
@@ -41,7 +43,7 @@ prise est utilisée, par quoi, à quelle vitesse et avec quelle puissance**.
 - **Discret** : fermer la fenêtre la range près de l'horloge. PrimaPorts continue de veiller et envoie une notification Windows à chaque branchement.
 - **À votre style** : six styles prêts à l'emploi (Prima, Bureau, Néon, Rétro, Bonbon, Nuit) ou un réglage fin : mode clair, sombre ou automatique, 8 couleurs d'accent ou une couleur libre, 4 ambiances, 4 packs d'icônes (Contour, Duo, Couleurs, Emoji), 4 logos (aussi pour l'icône près de l'horloge), coins, densité et police.
 - **Bilingue** : interface en français et en anglais, selon la langue de Windows ou au choix.
-- **Léger** : une analyse complète prend environ 0,4 seconde ; la fenêtre ne se redessine pas quand elle est cachée.
+- **Ultra léger** : écrit en Rust. Une analyse prend quelques dizaines de millisecondes, rien ne tourne entre deux branchements (c'est Windows qui prévient PrimaPorts) et, fenêtre fermée, il ne reste qu'un petit programme de quelques mégaoctets près de l'horloge.
 - **Pratique** : raccourci global pour ouvrir PrimaPorts de n'importe où (désactivé par défaut), lancement au démarrage de Windows, export en CSV, JSON ou texte, recherche rapide (`Ctrl K`), thème clair ou sombre, interface qui s'adapte à la taille de l'écran.
 
 <div align="center">
@@ -63,6 +65,9 @@ prise est utilisée, par quoi, à quelle vitesse et avec quelle puissance**.
    « Windows a protégé votre ordinateur » : cliquez sur **Informations complémentaires**, puis **Exécuter quand même**.
 
 **Configuration requise :** Windows 10 ou 11, 64 bits. Aucun droit administrateur n'est nécessaire.
+PrimaPorts affiche son interface avec WebView2, déjà présent sur Windows 10 et 11 à jour (l'installeur l'ajoute si besoin).
+
+**Vous aviez la version 1.x ?** Désinstallez-la d'abord (*Paramètres* → *Applications*). Le journal, les réglages, les surnoms et la puissance du chargeur sont repris ; l'apparence choisie et le schéma du PC sont à refaire une fois.
 
 ## Utilisation
 
@@ -89,11 +94,10 @@ Avant de partager un export sur un forum, cochez **Exports anonymes** dans le me
 
 ## Comment ça marche
 
-- La liste des périphériques est lue directement auprès de Windows (SetupAPI), en un seul passage.
-- Les prises USB physiques, leur type (USB‑A ou USB‑C), la vitesse négociée et la puissance déclarée sont lues directement auprès des contrôleurs USB, comme le fait l'outil USBView de Microsoft.
-- Windows signale chaque branchement et chaque changement d'alimentation, et PrimaPorts met l'affichage à jour aussitôt.
-- L'application est construite avec Electron ; la collecte est assurée par PowerShell et deux petits modules C#.
-- Le code du collecteur est rangé dans l'archive de l'application, dont Electron vérifie l'intégrité, et transmis directement à PowerShell. Si les fichiers de PrimaPorts ont été modifiés, l'analyse est bloquée.
+- **Tout en Rust, sans PowerShell ni WMI.** La liste des périphériques est lue auprès de Windows (SetupAPI) en un seul passage ; les prises USB, leur type, la vitesse négociée et la puissance déclarée sont lues auprès des contrôleurs USB, comme le fait l'outil USBView de Microsoft ; les écrans par l'API d'affichage de Windows et leur EDID ; la batterie, le réseau et les disques par leurs pilotes.
+- **Rien ne tourne pour rien.** Windows prévient PrimaPorts à chaque branchement, passage secteur / batterie, câble réseau ou prise jack ; l'analyse n'est relancée qu'à ce moment-là (plus un contrôle de sécurité toutes les 30 s fenêtre ouverte, toutes les 5 min sinon).
+- **Fenêtre fermée, mémoire rendue.** La fenêtre (moteur web WebView2) est détruite 30 s après avoir été cachée et recréée à la réouverture : il ne reste qu'un petit programme près de l'horloge.
+- L'application est construite avec [Tauri 2](https://tauri.app) ; l'interface (HTML, CSS, JavaScript) est intégrée au programme.
 
 ## Bon à savoir
 
@@ -102,44 +106,53 @@ Avant de partager un export sur un forum, cochez **Exports anonymes** dans le me
 - Sur secteur, Windows ne mesure que la recharge de la batterie. La consommation du PC est donc **estimée** à partir des mesures faites sur batterie.
 - Seules les prises USB sont connues à l'avance. Une prise HDMI, jack ou Ethernet n'apparaît que lorsqu'elle sert.
 - Avec un adaptateur USB‑C vers HDMI, Windows indique souvent « DisplayPort ».
-- Un écran branché en USB‑C est rattaché à sa prise quand Windows en donne un indice (hub USB de l'écran, appareil « Billboard »). Sans aucun indice, il reste affiché en « DisplayPort ». Windows ne communique pas la puissance échangée en USB Power Delivery.
+- Un écran branché en USB‑C est rattaché à sa prise quand Windows en donne un indice sûr (hub USB de l'écran, appareil de son fabricant ou à son nom, appareil « Billboard » seul sur la prise). Windows ne dit jamais par quelle prise passe l'image : sans indice, l'écran d'un PC portable est affiché « en USB‑C » (sur la seule prise USB‑C libre quand il n'y en a qu'une), et vous pouvez indiquer la prise une fois dans sa fiche (**Branché sur**). PrimaPorts retient alors la sortie vidéo du PC (carte graphique et connecteur), qui mène toujours à la même prise, et reconnaît tout écran branché ensuite au même endroit ; il l'apprend aussi seul dès qu'un écran donne un indice sûr.
+- Windows ne communique pas la puissance échangée en USB Power Delivery. Pour un écran portable alimenté par le PC, **Mesurer sa consommation** (dans sa fiche) la mesure sur batterie (consommation du PC avec l'écran, puis sans) : une valeur indicative, retenue pour ce modèle d'écran.
+- Une station d'accueil est reconnue à ce qu'elle contient en plus d'un simple hub (appareil « Billboard » pour la vidéo, carte réseau, adaptateur DisplayLink). Une station Thunderbolt 3 a son propre contrôleur USB : PrimaPorts ne compte plus ses prises comme celles du PC, mais ne peut pas toujours dire sur quelle prise Thunderbolt du PC elle est branchée. Windows ne dit pas si c'est la station qui recharge le PC.
 - Les conseils de vitesse reposent sur ce que Windows sait de l'appareil (il le lit dans ses descripteurs USB). Les conseils de puissance comparent le maximum déclaré à ce qu'une prise garantit (2,5 W en USB 2, 4,5 W en USB 3, 7,5 W en USB‑C) : beaucoup de prises fournissent davantage, d'où la formulation prudente.
+- Le débit en direct n'est mesuré que fenêtre ouverte (une lecture des compteurs de Windows par seconde) : fenêtre fermée, rien ne tourne. Le Wi‑Fi et la 4G/5G ne déclenchent ni notification ni ligne dans le journal, puisqu'ils se connectent seuls (sortie de veille, changement de réseau). Le nom du réseau Wi‑Fi est retiré des exports anonymes.
 - En cas de doute, l'export JSON (menu **…**) contient une section `diagnostic` avec les données brutes des prises et des écrans.
 
 ## Compiler depuis les sources
 
-Prérequis : [Node.js](https://nodejs.org) 20 ou plus récent.
+Prérequis : [Rust](https://rustup.rs) (stable, avec les outils de compilation Visual Studio) et [Node.js](https://nodejs.org) 20 ou plus récent.
 
 ```bash
 npm install
-npm start
+npm run dev
 ```
 
-Pour produire l'installeur et la version portable dans `dist/` :
+Pour produire l'installeur (`target/release/bundle/nsis/`) et le programme seul (`target/release/PrimaPorts.exe`, utilisable comme version portable) :
 
 ```bash
-npm run dist
+npm run build
 ```
 
-Tests (moteur, exports anonymes, textes ; sous Windows, collecte réelle en plus) :
+Tests :
 
 ```bash
 npm test
+cargo test --workspace
 ```
 
-À chaque envoi sur GitHub, l'intégration continue (`.github/workflows/ci.yml`) lance les tests et le collecteur sur Windows, puis construit l'installeur et la version portable (téléchargeables dans l'onglet *Actions*).
+`npm test` vérifie l'interface (textes, exports anonymes, apparence) ; `cargo test` le cœur (prises, conseils, réglages, journal) et, sous Windows, la collecte réelle, l'éjection et la surveillance.
 
-**Publier une version** : mettre à jour `version` dans `package.json`, puis sur GitHub *Releases* → *Draft a new release*, créer un tag qui contient ce numéro (ex. `v1.3.0`) et publier. Le workflow `.github/workflows/release.yml` construit l'application depuis ce tag et ajoute à la release l'installeur, la version portable et leurs empreintes SHA‑256. Pour une release déjà publiée : *Actions* → *Release* → *Run workflow*.
+Outils :
+- `cargo run --release -p primaports-core --bin primaports-collect` affiche l'instantané du PC en JSON (`--bench 30` : vitesse de la collecte) ;
+- `tools\compare.ps1` compare, sur votre PC, le collecteur Rust à l'ancien collecteur PowerShell ;
+- `tools\measure.ps1 -Exe <programme>` mesure la mémoire et le processeur utilisés, fenêtre cachée puis ouverte.
+
+À chaque envoi sur GitHub, l'intégration continue (`.github/workflows/ci.yml`) lance les tests et le collecteur sur Windows, puis construit l'installeur et la version portable (téléchargeables dans l'onglet *Actions*). Le workflow `bench.yml` mesure côte à côte la consommation de la version 1.3.0 (Electron) et de la version Rust.
+
+**Publier une version** : mettre à jour `version` dans `package.json` (et `Cargo.toml`), puis sur GitHub *Releases* → *Draft a new release*, créer un tag qui contient ce numéro (ex. `v2.0.0`) et publier. Le workflow `.github/workflows/release.yml` construit l'application depuis ce tag et ajoute à la release l'installeur, la version portable et leurs empreintes SHA‑256. Pour une release déjà publiée : *Actions* → *Release* → *Run workflow*.
 
 | Dossier / fichier | Rôle |
 | --- | --- |
-| `app/` | Application Electron : fenêtre, icône de notification, notifications, raccourci, moteur de collecte, journal et réglages ; `app/ports.js` relie les écrans USB‑C à leur prise et calcule puissance par prise et conseils. |
-| `ui/` | Interface (HTML, CSS, JavaScript) ; `ui/i18n.js` contient les textes français et anglais. |
-| `collector/collect.ps1` | Inventaire des appareils branchés ; sortie neutre, traduite par l'interface. |
-| `collector/Devices.cs` | Lecture native de la liste des périphériques Windows (SetupAPI) et éjection des disques USB. |
-| `collector/UsbTopology.cs` | Lecture des contrôleurs USB : prises, USB‑C, vitesse, puissance. |
-| `collector/worker.ps1` · `watcher.ps1` | Collecteur gardé actif (il reçoit le code ci-dessus depuis l'application) et écoute des événements de branchement. |
+| `crates/core/` | Cœur en Rust : collecte native (`collect/`), surveillance (`watch.rs`), prises et conseils (`ports.rs`), réglages et journal (`engine.rs`), textes des notifications (`text.rs`). |
+| `src-tauri/` | Application Tauri : icône près de l'horloge, fenêtre, notifications, raccourci global, démarrage avec Windows, commandes appelées par l'interface. |
+| `ui/` | Interface (HTML, CSS, JavaScript) ; `ui/bridge.js` la relie au programme Rust, `ui/i18n.js` contient les textes français et anglais. |
 | `ui/privacy.js` | Exports anonymes. |
 | `ui/style.js` | Personnalisation : styles prêts à l'emploi, couleurs, ambiances, packs d'icônes et de logos. |
-| `test/` | Tests (`npm test`). |
-| `build/` | Icônes et script qui les génère (`python build/make-icons.py`). |
+| `test/` | Tests de l'interface (`npm test`). |
+| `tools/` | Comparaison avec l'ancien collecteur PowerShell (`legacy-collector/`), mesures de consommation. |
+| `build/` | Script qui génère les icônes (`python build/make-icons.py`). |

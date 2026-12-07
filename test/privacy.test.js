@@ -62,3 +62,30 @@ test('surnoms, identifiants à éjecter, diagnostic et conseils anonymisés', ()
   assert.equal(a.advice[0].deviceId, a.devices[0].id, 'le conseil vise toujours le même appareil');
   assert.equal(a.diagnostic.lanes[0].hub, 'hub-1');
 });
+
+test("station d'accueil : le lien appareil → station garde le même alias", () => {
+  const s = {
+    ...snap,
+    devices: [
+      { id: 'DOCK:PCI\\VEN_1B21&DEV_2142\\5&3B1F&0&00E4', name: '', nameKey: 'dockTb', category: 'dock', connection: 'thunderbolt', tags: [], info: [] },
+      { id: 'USB\\VID_046D&PID_C52B\\7&ABCD', name: 'Souris', category: 'mouse', connection: 'usb', dock: 'DOCK:PCI\\VEN_1B21&DEV_2142\\5&3B1F&0&00E4', tags: [], info: [] },
+    ],
+  };
+  const a = anonymize(s);
+  assert.ok(!JSON.stringify(a).includes('3B1F'));
+  assert.equal(a.devices[1].dock, a.devices[0].id);
+  assert.equal('dock' in anonymize(snap).devices[0], false, 'pas de champ dock ajouté aux autres appareils');
+});
+
+test('noms vus derrière un hub retirés, fabricants gardés', () => {
+  const snap = { ports: [{ id: 'P', type: 'usb-c', link: { vid: '05E3', hub: true, vids: ['05E3', '05AC'], parts: ['iPhone de Jean'] } }], devices: [] };
+  const a = anonymize(snap);
+  assert.equal(a.ports[0].link.parts, undefined);
+  assert.deepEqual(a.ports[0].link.vids, ['05E3', '05AC']);
+  assert.equal(anonymize({ ports: [{ id: 'P', type: 'usb-a' }], devices: [] }).ports[0].link, undefined);
+});
+
+test('nom du réseau Wi‑Fi retiré des exports anonymes', () => {
+  const snap = { ports: [], devices: [{ id: 'NET:{W}', category: 'network', connection: 'wifi', info: [['ssid', 'Livebox-Dupont'], ['signal', 80], ['mac', 'AA:BB']] }] };
+  assert.deepEqual(anonymize(snap).devices[0].info, [['signal', 80]]);
+});

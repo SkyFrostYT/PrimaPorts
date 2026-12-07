@@ -14,6 +14,7 @@ const ICONS = {
   network: '<path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r=".8"/>',
   printer: '<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/>',
   power: '<path d="M9 2v5M15 2v5M6 7h12v4a6 6 0 0 1-12 0z"/><path d="M12 17v5"/>',
+  dock: '<rect x="2.5" y="9" width="19" height="9" rx="2"/><path d="M6 13.5h3M11 13.5h3M17 13h.01"/><path d="M8 9V5.5h8V9"/>',
   usb: '<path d="M12 2v14"/><path d="m9 5 3-3 3 3"/><path d="M12 13 7 10V7.5M12 11l5-2V6.5"/><circle cx="12" cy="18.5" r="2.5"/>',
   chevron: '<path d="m9 6 6 6-6 6"/>',
   battery: '<rect x="2" y="7" width="17" height="10" rx="2"/><path d="M22 11v2"/>',
@@ -39,12 +40,15 @@ const GLYPHS = {
   ethernet: '<rect x="8" y="3" width="18" height="15" rx="2"/><path d="M13 18v2h8v-2M12.5 7v3M15.5 7v3M18.5 7v3M21.5 7v3"/>',
   power: '<path d="M14 2v5M20 2v5M10.5 7h13v4a6.5 6.5 0 0 1-13 0z"/><path d="M17 17.5V21"/>',
   bluetooth: '<path d="m12 6.5 10 9-5 4.5V2l5 4.5-10 9"/>',
+  thunderbolt: '<rect x="4" y="6" width="26" height="10" rx="5"/><path d="m18 7.5-3.2 3.7h4.4L16 14.5"/>',
 };
 GLYPHS.vga = GLYPHS.dvi;
 GLYPHS['wireless-display'] = GLYPHS.wireless;
 GLYPHS['ethernet-usb'] = GLYPHS.ethernet;
 GLYPHS['dp-usb4'] = GLYPHS['usb-c'];
 GLYPHS['usb-display'] = GLYPHS['usb-a'];
+GLYPHS.wifi = GLYPHS.wireless;
+GLYPHS.cellular = '<path d="M8 17v-2.5M13 17v-5M18 17v-7.5M23 17V7"/>';
 const icon = (n, cls = '') => `<svg viewBox="0 0 24 24" class="${cls}" aria-hidden="true">${ICONS[n] || ICONS.usb}</svg>`;
 const glyph = t => `<svg viewBox="0 0 34 22" aria-hidden="true">${GLYPHS[t] || GLYPHS.video}</svg>`;
 // Tuile d'un type d'appareil, selon le pack d'icônes choisi (ou imposé, pour les aperçus)
@@ -54,7 +58,7 @@ function catTile(category, pack = style.icons) {
   return `<span class="tile" style="--cat:${Style.CATEGORY_COLORS[c]}">${inner}</span>`;
 }
 
-const ORDER = ['storage', 'display', 'keyboard', 'mouse', 'gamepad', 'audio', 'camera', 'phone', 'network', 'printer', 'power', 'usb'];
+const ORDER = ['dock', 'storage', 'display', 'keyboard', 'mouse', 'gamepad', 'audio', 'camera', 'phone', 'network', 'printer', 'power', 'usb'];
 
 // ------------------------------------------------------------------ état
 const api = window.primaports;
@@ -86,7 +90,7 @@ const adviceText = (a, s = state.snap) => L.advice(a, s, id => { const side = si
 
 function matches(d) {
   if (!state.q) return true;
-  const hay = [L.deviceName(d), d.vendor, portName(d), L.category(d.category), ...L.infoRows(d, state.snap.ports).map(r => r[1])].join(' ').toLowerCase();
+  const hay = [L.deviceName(d), d.vendor, portName(d), L.category(d.category), ...L.infoRows(d, state.snap.ports, state.snap.devices).map(r => r[1])].join(' ').toLowerCase();
   return state.q.split(/\s+/).every(w => hay.includes(w));
 }
 
@@ -117,6 +121,7 @@ function render() {
   if (state.renaming && document.querySelector('.rename-form')) state.devicesDirty = true;   // saisie en cours : on attend
   else renderDevices(s);
   renderPower(s.power || {});
+  syncNetPolling();
 }
 
 function renderPorts(s) {
@@ -155,11 +160,14 @@ function renderSockets(s) {
     return { type: p.type, label: L.portLabel(p), sub, device, who, warn: portWarns(p.id, s) };
   });
   for (const d of s.devices) {
-    if (!d.portType || d.portRef || d.portType === 'bluetooth') continue;
+    if (!d.portType || d.portRef || d.dock || d.portType === 'bluetooth') continue;
     const sub = {
       power: d.watts ? L.t('ports.toBattery', { w: L.num(d.watts) }) : L.t('ports.ac'),
       jack: L.t('ports.analog'),
       ethernet: d.speedMbps ? L.rate(d.speedMbps) : L.t('ports.wired'),
+      wifi: [infoOf(d, 'ssid'), infoOf(d, 'signal') != null && `${infoOf(d, 'signal')} %`].filter(Boolean).join(' · ') || L.t('ports.wireless'),
+      cellular: d.speedMbps ? L.rate(d.speedMbps) : L.t('ports.wireless'),
+      thunderbolt: L.t('cat.dock'),
     }[d.portType] || L.t('ports.videoOut');
     tiles.push({ type: d.portType, label: L.portLabel({ type: d.portType }), sub, device: d });
   }
@@ -185,7 +193,7 @@ function renderSockets(s) {
 }
 
 function renderDevices(s) {
-  const list = s.devices.filter(matches).sort((a, b) => ORDER.indexOf(a.category) - ORDER.indexOf(b.category) || L.deviceName(a).localeCompare(L.deviceName(b), L.locale));
+  const list = groupByHost(s.devices.filter(matches).sort((a, b) => ORDER.indexOf(a.category) - ORDER.indexOf(b.category) || L.deviceName(a).localeCompare(L.deviceName(b), L.locale)));
   $('#devTitle').textContent = L.t('dev.title', { n: s.devices.length });
   if (!list.length) {
     $('#devices').innerHTML = state.q
@@ -196,25 +204,39 @@ function renderDevices(s) {
   $('#devices').innerHTML = list.map(row).join('');
 }
 
+// Les appareils branchés sur une station d'accueil (ou sur le hub d'un écran) se rangent juste sous elle
+function groupByHost(list) {
+  const shown = new Set(list.map(d => d.id)), inside = new Map(), top = [];
+  for (const d of list) {
+    if (d.dock && d.dock !== d.id && shown.has(d.dock)) {
+      if (!inside.has(d.dock)) inside.set(d.dock, []);
+      inside.get(d.dock).push(d);
+    } else top.push(d);
+  }
+  return top.flatMap(d => [d, ...(inside.get(d.id) || [])]);
+}
+
 function row(d) {
   const name = L.deviceName(d);
   const tip = adviceForDevice(d.id);
   const tipText = tip ? adviceText(tip).text : '';
-  const facts = [`<span class="chip port">${glyph(d.portType || 'video')}${esc(portName(d))}</span>`];
+  const facts = [`<span class="chip port">${glyph(d.portType || (d.connection === 'usb' ? 'usb-a' : 'video'))}${esc(portName(d))}</span>`];
+  if (d.category === 'network') facts.push(liveChip(d));
   if (d.speedMbps && d.category !== 'network') {
     facts.push(tip?.kind === 'speed'
       ? `<span class="chip soft warn" title="${esc(tipText)}">${icon('warn')}${esc(L.rate(d.speedMbps))}</span>`
       : `<span class="chip soft">${esc(L.rate(d.speedMbps))}</span>`);
   }
   if (d.watts != null && d.category !== 'power') facts.push(`<span class="chip soft ${tip?.kind === 'power' ? 'warn' : ''}" title="${esc(tip?.kind === 'power' ? tipText : L.t('dev.maxPower'))}">${L.num(d.watts)} W</span>`);
+  if (d.category === 'dock') facts.push(`<span class="chip soft">${esc(dockSummary(d))}</span>`);
   if (d.battery != null) facts.push(`<span class="chip soft" title="${esc(L.t('dev.battery'))}">${icon('battery')}${d.battery} %</span>`);
   if (isMuted(d.id)) facts.push(`<span class="chip soft" title="${esc(L.t('dev.muted'))}" aria-label="${esc(L.t('dev.muted'))}">${icon('bellOff')}</span>`);
   // Surnom : le nom d'origine passe en sous-titre
   const sub = [d.alias ? L.originalName(d) : d.vendor, L.category(d.category)].filter(Boolean).join(' · ');
-  const rows = L.infoRows(d, state.snap.ports);
+  const rows = L.infoRows(d, state.snap.ports, state.snap.devices);
   if (tip) rows.splice(1, 0, [L.t('info.advice'), tipText, false, 'warn']);
   return `
-  <div class="dev ${state.fresh.has(d.id) ? 'is-new' : ''}" id="dev-${esc(d.id)}" data-id="${esc(d.id)}" aria-expanded="${state.open.has(d.id)}">
+  <div class="dev ${state.fresh.has(d.id) ? 'is-new' : ''} ${d.dock && state.snap.devices.some(x => x.id === d.dock) ? 'in-dock' : ''}" id="dev-${esc(d.id)}" data-id="${esc(d.id)}" aria-expanded="${state.open.has(d.id)}">
     <button class="dev-main" type="button" aria-label="${esc(L.t('dev.details', { name }))}">
       ${catTile(d.category)}
       <span class="name"><b>${esc(name)}</b><span>${esc(sub)}</span></span>
@@ -223,8 +245,95 @@ function row(d) {
     </button>
     <div class="details"><dl>
       ${rows.map(([k, v, mono, cls]) => `<div class="${cls || ''}"><dt>${esc(k)}</dt><dd${mono ? ' class="mono"' : ''}>${esc(v)}</dd></div>`).join('')}
-    </dl>${actions(d)}</div>
+    </dl>${d.category === 'network' ? `<div class="traffic" data-spark="${esc(d.id)}">${trafficHtml(d.id)}</div>` : ''}${actions(d)}</div>
   </div>`;
+}
+
+// ------------------------------------------------------------------ débit en direct
+// Les compteurs de chaque connexion sont relevés toutes les secondes, seulement quand la fenêtre est affichée ;
+// le débit est l'écart entre deux relevés. Une minute d'historique par connexion, pour le graphique de la fiche.
+const NET_SPAN = 60;
+const net = new Map();   // id → { last: { t, rx, tx }, down: [bit/s], up: [bit/s], signal }
+let netTimer = null, netBusy = false;
+const infoOf = (d, key) => { const x = (d.info || []).find(([k]) => k === key); return x ? x[1] : null; };
+const netWanted = () => !document.hidden && typeof api.netStats === 'function' && !!state.snap && state.snap.devices.some(d => d.category === 'network');
+function syncNetPolling() {
+  const want = netWanted();
+  if (want && !netTimer) { netTimer = setInterval(pollNet, 1000); pollNet(); }
+  else if (!want && netTimer) { clearInterval(netTimer); netTimer = null; net.clear(); }   // au retour, on repart de zéro
+}
+async function pollNet() {
+  if (netBusy) return;
+  netBusy = true;
+  try {
+    const samples = await api.netStats();
+    const now = performance.now();
+    for (const x of samples) {
+      let n = net.get(x.id);
+      if (!n) net.set(x.id, n = { last: null, down: [], up: [] });
+      const dt = n.last ? (now - n.last.t) / 1000 : 0;
+      // Compteurs remis à zéro (carte réactivée) : on attend le relevé suivant
+      if (n.last && dt > 0.2 && x.rx >= n.last.rx && x.tx >= n.last.tx) {
+        n.down.push((x.rx - n.last.rx) * 8 / dt);
+        n.up.push((x.tx - n.last.tx) * 8 / dt);
+        if (n.down.length > NET_SPAN) { n.down.shift(); n.up.shift(); }
+      }
+      n.last = { t: now, rx: x.rx, tx: x.tx };
+      n.signal = x.signal;
+    }
+    for (const id of [...net.keys()]) if (!samples.some(x => x.id === id)) net.delete(id);
+    paintNet();
+  } catch { /* relevé manqué : le suivant comblera */ }
+  finally { netBusy = false; }
+}
+function liveText(id) {
+  const n = net.get(id);
+  return n && n.down.length ? `↓ ${L.bitrate(n.down.at(-1))}  ↑ ${L.bitrate(n.up.at(-1))}` : '';
+}
+function liveChip(d) {
+  const text = liveText(d.id) || (d.speedMbps ? L.rate(d.speedMbps) : '');
+  return `<span class="chip soft live" data-live="${esc(d.id)}" title="${esc(L.t('net.live'))}">${esc(text)}</span>`;
+}
+// Graphique de la dernière minute : reçu en aplat, envoyé en trait ; légende avec la pointe et le signal Wi‑Fi
+function trafficHtml(id) {
+  const n = net.get(id);
+  if (!n || !n.down.length) return `<p class="traffic-wait">${esc(L.t('net.wait'))}</p>`;
+  const peak = Math.max(...n.down, ...n.up);
+  const max = Math.max(peak, 64e3) * 1.1, W = 120, H = 40, step = W / (NET_SPAN - 1);
+  const pts = list => list.map((v, i) => `${(W - (list.length - 1 - i) * step).toFixed(2)},${(H - v / max * H).toFixed(2)}`);
+  const down = pts(n.down), up = pts(n.up);
+  const x0 = (W - (n.down.length - 1) * step).toFixed(2);
+  const legend = [
+    `<span class="key down"></span>${esc(L.t('net.down'))} <b>${esc(L.bitrate(n.down.at(-1)))}</b>`,
+    `<span class="key up"></span>${esc(L.t('net.up'))} <b>${esc(L.bitrate(n.up.at(-1)))}</b>`,
+    `${esc(L.t('net.peak'))} <b>${esc(L.bitrate(peak))}</b>`,
+    n.signal != null ? `${esc(L.t('info.signal'))} <b>${esc(L.signal(n.signal))}</b>` : '',
+  ].filter(Boolean);
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(L.t('net.graph'))}">
+      <path class="down" d="M${x0},${H} L${down.join(' L')} L${W},${H} Z"/>
+      <polyline class="up" points="${up.join(' ')}"/>
+    </svg>
+    <p class="traffic-legend">${legend.map(x => `<span>${x}</span>`).join('')}</p>`;
+}
+// Mise à jour sur place : seulement les puces de débit et les graphiques des fiches ouvertes
+function paintNet() {
+  for (const el of document.querySelectorAll('[data-live]')) {
+    const text = liveText(el.dataset.live);
+    if (text && el.textContent !== text) el.textContent = text;
+  }
+  for (const el of document.querySelectorAll('[data-spark]')) {
+    if (el.closest('.dev')?.getAttribute('aria-expanded') === 'true') el.innerHTML = trafficHtml(el.dataset.spark);
+  }
+}
+
+// Station d'accueil : « 2 écrans · 3 appareils »
+function dockSummary(d) {
+  const inside = state.snap.devices.filter(x => x.dock === d.id);
+  const screens = inside.filter(x => x.category === 'display').length, others = inside.length - screens;
+  const parts = [];
+  if (screens) parts.push(L.t(screens > 1 ? 'dock.displaysMany' : 'dock.displays', { n: screens }));
+  if (others) parts.push(L.t(others > 1 ? 'dock.devicesMany' : 'dock.devices', { n: others }));
+  return parts.join(' · ') || L.t('dock.empty');
 }
 
 // Actions d'un appareil : renommer, couper ses notifications, éjecter (disques USB)
@@ -241,10 +350,130 @@ function actions(d) {
   const muted = isMuted(d.id), ejecting = state.ejecting.has(d.id);
   return `<div class="actions">
     <button class="act" type="button" data-rename>${icon('pencil')}${esc(L.t('act.rename'))}</button>
-    <button class="act" type="button" data-mute aria-pressed="${muted}">${icon(muted ? 'bell' : 'bellOff')}${esc(L.t(muted ? 'act.unmute' : 'act.mute'))}</button>
+    ${d.connection === 'wifi' || d.connection === 'cellular' ? '' /* jamais notifiés */ : `<button class="act" type="button" data-mute aria-pressed="${muted}">${icon(muted ? 'bell' : 'bellOff')}${esc(L.t(muted ? 'act.unmute' : 'act.mute'))}</button>`}
     ${d.category === 'storage' && d.eject ? `<button class="act" type="button" data-eject ${ejecting ? 'disabled' : ''}>${icon('eject')}${esc(L.t(ejecting ? 'act.ejecting' : 'act.eject'))}</button>` : ''}
+    ${d.category === 'display' && infoOf(d, 'model') && state.snap.power?.hasBattery && typeof api.powerNow === 'function'
+      ? `<button class="act" type="button" data-measure>${icon('battery')}${esc(L.t(infoOf(d, 'measured') ? 'act.remeasure' : 'act.measure'))}</button>` : ''}
+  </div>${outputPicker(d)}`;
+}
+
+// ------------------------------------------------------------------ prise d'un écran
+// Windows ne dit pas par quelle prise passe l'image d'un écran. L'utilisateur l'indique une fois : le moteur retient
+// la sortie vidéo du PC (carte graphique + connecteur), qui mène toujours à la même prise.
+function outputPicker(d) {
+  if (d.category !== 'display' || !d.output || !['dp', 'dp-usb4'].includes(d.connection) || typeof api.setOutput !== 'function') return '';
+  const s = state.snap, chosen = (state.prefs.outputs || {})[d.output] || '';
+  const place = p => L.portLabel(p) + (sideOf(p.id) ? ` (${L.t('map.where.' + sideOf(p.id))})` : '');
+  const opts = [['', L.t('out.auto')]];
+  for (const p of s.ports.filter(p => p.type === 'usb-c')) {
+    const dock = s.devices.find(x => x.category === 'dock' && x.portRef === p.id);
+    if (dock) {
+      opts.push(['dock:' + p.id, L.t('out.dock', { name: L.deviceName(dock), port: place(p) })]);
+      opts.push(['port:' + p.id, L.t('out.portDock', { port: place(p) })]);
+    } else opts.push(['port:' + p.id, L.t('out.port', { port: place(p) })]);
+  }
+  opts.push(['other', L.t('out.other')]);
+  if (chosen && !opts.some(([v]) => v === chosen)) opts.push([chosen, chosen]);   // prise absente aujourd'hui
+  return `<div class="out-pick">
+    <label>${esc(L.t('out.label'))}
+      <select data-output="${esc(d.output)}">${opts.map(([v, l]) => `<option value="${esc(v)}"${v === chosen ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>
+    </label>
+    <small>${esc(L.t('out.help'))}</small>
   </div>`;
 }
+async function setOutput(key, to) {
+  try { state.prefs = await api.setOutput(key, to); }   // nouvel instantané envoyé par le moteur juste après
+  catch (e) { toast(L.t('dev.error'), L.error(e)); }
+}
+
+// ------------------------------------------------------------------ consommation d'un écran
+// Windows ne donne pas la puissance qu'un écran tire de sa prise USB‑C. Sur batterie, elle se mesure : consommation
+// du PC avec l'écran, puis sans ; l'écart est celle de l'écran. Un relevé par seconde, seulement pendant la mesure.
+const MEASURE_S = 30, SETTLE_S = 8;
+let measure = null;   // { id, model, name, phase, t0, samples, withW, pcW, result }
+const measureDlg = document.getElementById('measureDlg');
+function startMeasure(id) {
+  const d = state.snap.devices.find(x => x.id === id);
+  if (!d || !measureDlg) return;
+  measure = { id, model: infoOf(d, 'model'), name: L.deviceName(d), phase: 'battery', t0: Date.now(), samples: [], withW: null, pcW: null, result: null, failed: 0 };
+  measure.timer = setInterval(measureTick, 1000);
+  paintMeasure();
+  if (!measureDlg.open) measureDlg.showModal();
+  measureTick();
+}
+function stopMeasure() {
+  if (measure) clearInterval(measure.timer);
+  measure = null;
+  if (measureDlg?.open) measureDlg.close();
+}
+const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
+async function measureTick() {
+  const m = measure;
+  if (!m || m.busy || m.phase === 'done' || m.phase === 'fail') return;
+  m.busy = true;
+  let p = null;
+  try { p = await api.powerNow(); } catch {}
+  m.busy = false;
+  if (measure !== m) return;
+  const now = Date.now(), present = state.snap.devices.some(x => x.id === m.id);
+  const onBattery = p && !p.onAC && p.hasBattery;
+  m.pcW = onBattery ? p.drawW : null;
+  if (p && !p.hasBattery) { m.phase = 'fail'; paintMeasure(); return; }
+  const go = phase => { m.phase = phase; m.t0 = now; m.samples = []; };
+  // Chargeur rebranché : la phase en cours reprend une fois sur batterie
+  if (!onBattery && m.phase !== 'battery' && m.phase !== 'unplug') go(m.withW == null ? 'battery' : 'battery2');
+  switch (m.phase) {
+    case 'battery': if (onBattery) go(present ? 'settle' : 'replug'); break;
+    case 'battery2': if (onBattery) go(present ? 'unplug' : 'settle2'); break;
+    case 'replug': if (present) go('settle'); break;
+    case 'settle': if (!present) go('replug'); else if (now - m.t0 >= SETTLE_S * 1000) go('with'); break;
+    case 'with':
+      if (!present) { go('replug'); break; }
+      if (m.pcW > 0) m.samples.push(m.pcW);
+      if (now - m.t0 >= MEASURE_S * 1000) {
+        if (m.samples.length < 5) { if (++m.failed > 2) m.phase = 'fail'; else go('with'); break; }
+        m.withW = avg(m.samples); go('unplug');
+      }
+      break;
+    case 'unplug': if (!present && onBattery) go('settle2'); break;
+    case 'settle2': if (present) go('unplug'); else if (now - m.t0 >= SETTLE_S * 1000) go('without'); break;
+    case 'without':
+      if (present) { go('unplug'); break; }
+      if (m.pcW > 0) m.samples.push(m.pcW);
+      if (now - m.t0 >= MEASURE_S * 1000 && m.samples.length >= 5) {
+        m.result = Math.max(0, Math.round((m.withW - avg(m.samples)) * 10) / 10);
+        m.phase = 'done';
+        clearInterval(m.timer);
+        api.setMeasured(m.model, m.result).then(p => { state.prefs = p; }).catch(e => toast(L.t('dev.error'), L.error(e)));
+      }
+      break;
+  }
+  paintMeasure();
+}
+function paintMeasure() {
+  const m = measure;
+  if (!m || !measureDlg) return;
+  const t = L.t;
+  const step = { battery: 0, replug: 1, settle: 1, with: 1, battery2: 2, unplug: 2, settle2: 2, without: 2, done: 3, fail: -1 }[m.phase];
+  const timed = { settle: SETTLE_S, with: MEASURE_S, settle2: SETTLE_S, without: MEASURE_S }[m.phase];
+  const pct = timed ? Math.min(100, Math.round((Date.now() - m.t0) / 10 / timed)) : m.phase === 'done' ? 100 : 0;
+  const text = m.phase === 'done' ? (m.result >= 0.5 ? t('me.done', { w: L.num(m.result) }) : t('me.none'))
+    : m.phase === 'fail' ? t('me.fail') : t('me.' + m.phase.replace(/2$/, ''));
+  const steps = ['battery', 'with', 'without'].map((k, i) => `<li class="${step > i ? 'ok' : step === i ? 'now' : ''}">${esc(t('me.step.' + k))}</li>`).join('');
+  measureDlg.innerHTML = `
+    <div class="sp-head"><h2 id="meTitle">${esc(t('me.title', { name: m.name }))}</h2>
+      <button class="icon-btn" type="button" data-close-measure aria-label="${esc(t('me.close'))}" title="${esc(t('me.close'))}"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="me-body">
+      ${m.phase === 'done' || m.phase === 'fail' ? '' : `<p class="muted">${esc(t('me.intro'))}</p>`}
+      <ol class="me-steps">${steps}</ol>
+      <p class="me-text ${m.phase === 'done' ? 'big' : ''}" role="status">${esc(text)}</p>
+      ${m.phase === 'done' && m.result >= 0.5 ? `<p class="muted">${esc(t('me.note'))}</p>` : ''}
+      ${m.phase !== 'done' && m.phase !== 'fail' ? `<div class="me-bar"><i style="width:${pct}%"></i></div>${m.pcW ? `<p class="muted">${esc(t('me.pc', { w: L.num(m.pcW) }))}</p>` : ''}` : ''}
+    </div>
+    <div class="sp-foot"><span></span><button class="link accent" type="button" data-close-measure>${esc(t(m.phase === 'done' || m.phase === 'fail' ? 'me.close' : 'me.cancel'))}</button></div>`;
+}
+measureDlg?.addEventListener('click', e => { if (e.target === measureDlg || e.target.closest('[data-close-measure]')) stopMeasure(); });
+measureDlg?.addEventListener('close', () => { if (measure) stopMeasure(); });
 
 function renderPower(p) {
   const t = L.t, num = L.num;
@@ -348,6 +577,7 @@ async function load() {
     if (s.prefs) state.prefs = s.prefs;
     L = I18N.create(s.lang);
     $('#live').classList.add('on');
+    beat();
     syncLoginItem();
     applyLang();
     // Laisse la fenêtre s'ajuster à la hauteur réelle du contenu (premier lancement)
@@ -367,14 +597,25 @@ async function refresh() {
   finally { btn.classList.remove('spin'); }
 }
 
+// Voyant « En direct » : quelques pulsations à chaque analyse, immobile le reste du temps
+function beat() {
+  const el = $('#live');
+  el.classList.remove('beat');
+  void el.offsetWidth; // relance l'animation
+  el.classList.add('beat');
+}
+
 api.onSnapshot(({ snapshot, events }) => {
+  beat();
   state.snap = snapshot;
   if (events.length) {
     state.history = events.concat(state.history).slice(0, HISTORY_MAX);
     events.forEach(e => { if (e.type === 'added') state.fresh.add(e.id); });
     if (!document.hidden) {
       // Appareils silencieux : ni notification ni bulle ; un conseil s'ajoute au branchement
-      for (const e of events.filter(x => !isMuted(x.id)).slice(0, 4)) {
+      const docks = events.filter(x => x.category === 'dock');
+      const inDock = e => docks.some(k => k.id === e.dock && k.type === e.type);
+      for (const e of events.filter(x => !isMuted(x.id) && !inDock(x)).slice(0, 4)) {
         const port = L.portLabel(e.port) || L.connLabel(e.connection);
         const tip = e.type === 'added' && adviceForDevice(e.id, snapshot);
         toast(nameOf(e), `${L.t('ev.' + e.type)}${port ? ' · ' + port : ''}${tip ? ' · ' + adviceText(tip, snapshot).title : ''}`, e.category, !!tip);
@@ -385,7 +626,7 @@ api.onSnapshot(({ snapshot, events }) => {
   }
   render();
 });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && state.dirty) render(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && state.dirty) render(); syncNetPolling(); });
 
 // ------------------------------------------------------------------ exports
 const sorted = s => s.devices.slice().sort((a, b) => ORDER.indexOf(a.category) - ORDER.indexOf(b.category) || L.deviceName(a).localeCompare(L.deviceName(b), L.locale));
@@ -504,6 +745,7 @@ document.addEventListener('click', e => {
     else if (e.target.closest('[data-reset-name]')) saveName(id, '');
     else if (e.target.closest('[data-mute]')) api.setMuted(id, !isMuted(id)).then(p => { state.prefs = p; rerow(id); document.querySelector(`#dev-${CSS.escape(id)} [data-mute]`)?.focus(); });
     else if (e.target.closest('[data-eject]')) eject(id);
+    else if (e.target.closest('[data-measure]')) startMeasure(id);
     return;
   }
   const dismiss = e.target.closest('[data-dismiss]');
@@ -558,7 +800,27 @@ document.addEventListener('submit', e => {
 $('#q').addEventListener('input', e => { state.q = e.target.value.trim().toLowerCase(); if (state.snap) renderDevices(state.snap); });
 $('#refreshBtn').addEventListener('click', refresh);
 $('#clearHistory').addEventListener('click', () => api.clearHistory().then(h => { state.history = h; renderHistory(); }));
+// ------------------------------------------------------------------ fenêtre (barre de titre dessinée par l'interface)
+const NO_DRAG = 'button, input, label, a, select, textarea, .menu-pop';
+$('.bar').addEventListener('mousedown', e => {
+  if (e.button === 0 && e.detail === 1 && !e.target.closest(NO_DRAG)) api.windowAction?.('drag');
+});
+$('.bar').addEventListener('dblclick', e => { if (!e.target.closest(NO_DRAG)) api.windowAction?.('maximize'); });
+document.addEventListener('click', e => {
+  const w = e.target.closest('[data-win]');
+  if (w) api.windowAction?.(w.dataset.win);
+});
+// Pas de menu « Imprimer / Inspecter » du moteur web, sauf dans les champs de texte (copier / coller)
+document.addEventListener('contextmenu', e => { if (!e.target.closest('input, textarea')) e.preventDefault(); });
+// Raccourcis du navigateur sans objet dans une application (imprimer, recharger, rechercher dans la page…)
+const BROWSER_KEYS = new Set(['p', 'r', 'f', 'g', 'j', 'u', 's', 'o', 'n', 't', 'w', 'h']);
+
 document.addEventListener('keydown', e => {
+  const ctrl = e.ctrlKey || e.metaKey;
+  if (ctrl && (e.key === '+' || e.key === '=')) { e.preventDefault(); api.setZoom?.('in'); return; }
+  if (ctrl && e.key === '-') { e.preventDefault(); api.setZoom?.('out'); return; }
+  if (ctrl && e.key === '0') { e.preventDefault(); api.setZoom?.('reset'); return; }
+  if ((ctrl && BROWSER_KEYS.has(e.key.toLowerCase())) || (ctrl && e.shiftKey && e.key.toLowerCase() === 'i') || ['F3', 'F7', 'F12'].includes(e.key)) { e.preventDefault(); return; }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('#q').focus(); $('#q').select(); }
   if (e.key === 'F5') { e.preventDefault(); refresh(); }
   if ((e.ctrlKey || e.metaKey) && e.key === ',') { e.preventDefault(); openPanel('general'); }
@@ -866,6 +1128,7 @@ function shortLabel(type, p = {}) {
     case 'jack': return L.t('map.short.jack');
     case 'ethernet': case 'ethernet-usb': return L.t('map.short.ethernet');
     case 'power': return L.t('map.short.power');
+    case 'thunderbolt': return 'TB';
     default: return L.t('map.short.video');
   }
 }
@@ -880,7 +1143,7 @@ function mapSlots(s) {
     slots.set(p.id, { key: p.id, type: p.type, short: shortLabel(p.type, p), label: L.portLabel(p), who, device, used: !!(device || p.link), warn: portWarns(p.id, s) });
   }
   for (const d of s.devices) {
-    if (!d.portType || d.portRef || d.portType === 'bluetooth' || d.portType === 'usb-display') continue;
+    if (!d.portType || d.portRef || d.dock || ['bluetooth', 'usb-display', 'wifi', 'cellular'].includes(d.portType)) continue;
     const key = 'type:' + d.portType;
     if (!slots.has(key)) slots.set(key, { key, type: d.portType, short: shortLabel(d.portType), label: L.portLabel({ type: d.portType }), who: L.deviceName(d), device: d, used: true });
   }
@@ -974,3 +1237,8 @@ function moveSlot(key, side, before) {
 syncAnonymize();
 applyLang();
 load();
+
+document.addEventListener('change', e => {
+  const sel = e.target.closest('select[data-output]');
+  if (sel) setOutput(sel.dataset.output, sel.value || null);
+});

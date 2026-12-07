@@ -46,9 +46,13 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .muted { color: var(--muted); font-size: 13px; }
 
 /* ------------------------------------------------------------ barre */
-/* La barre du haut sert de barre de titre : on peut y déplacer la fenêtre ; les boutons Windows sont à droite */
-.bar { -webkit-app-region: drag; user-select: none; padding-right: 138px; }
-.bar button, .bar input, .menu-pop { -webkit-app-region: no-drag; }
+/* La barre du haut sert de barre de titre : on y déplace la fenêtre (double-clic : agrandir) ; ses boutons sont à droite */
+.bar { user-select: none; padding-right: 138px; }
+.winctl { position: absolute; top: 0; right: 0; height: 100%; display: flex; }
+.winctl button { width: 46px; border: 0; background: none; color: var(--ink-2); display: grid; place-items: center; }
+.winctl button:hover { background: var(--sunk); color: var(--ink); }
+.winctl button.close:hover { background: #c42b1c; color: #fff; }
+.winctl svg { width: 16px; height: 16px; stroke-width: 1.4; }
 .menu-label { margin: 4px 10px 4px; font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
 .menu-pop hr { border: 0; border-top: 1px solid var(--line); margin: 6px 4px; }
 .menu-pop .check { display: flex; align-items: center; gap: 8px; }
@@ -64,7 +68,9 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .live { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
 .live em { font-style: normal; }
 .live i { width: 7px; height: 7px; border-radius: 50%; background: var(--line-2); }
-.live.on i { background: var(--led); animation: pulse 2.4s infinite; }
+.live.on i { background: var(--led); }
+/* Pulsation brève à chaque analyse, puis immobile : une animation infinie ferait redessiner la fenêtre en continu */
+.live.on.beat i { animation: pulse 2.4s 2; }
 @keyframes pulse { 0% { box-shadow: 0 0 0 0 var(--led); } 70%, 100% { box-shadow: 0 0 0 6px transparent; } }
 .tools { display: flex; gap: 4px; }
 .icon-btn { width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: calc(10px * var(--rk)); background: none; color: var(--ink-2); }
@@ -123,6 +129,10 @@ kbd { font: 11px var(--mono); color: var(--muted); border: 1px solid var(--line-
 .devices { display: grid; }
 .dev { border-top: 1px solid var(--line); }
 .dev:first-child { border-top: 0; }
+/* Appareil branché sur une station d'accueil (ou un écran) : en retrait, sous elle */
+.dev.in-dock { margin-left: 26px; border-top-style: dashed; }
+.dev.in-dock .dev-main { grid-template-columns: 34px minmax(0, 1fr) auto 18px; padding-block: 8px; }
+.dev.in-dock .tile { width: 34px; height: 34px; }
 .dev-main { width: 100%; display: grid; grid-template-columns: 40px minmax(0, 1fr) auto 18px; align-items: center; gap: 14px; padding: 12px 4px; border: 0; background: none; text-align: left; border-radius: calc(10px * var(--rk)); }
 .dev-main:hover { background: var(--sunk); }
 .tile { width: 40px; height: 40px; border-radius: calc(11px * var(--rk)); display: grid; place-items: center; background: var(--sunk); color: var(--ink-2); }
@@ -146,6 +156,18 @@ kbd { font: 11px var(--mono); color: var(--muted); border: 1px solid var(--line-
 .details dt { font-size: 12px; color: var(--muted); }
 .details dd { margin: 0; word-break: break-word; }
 .details .mono { font: 12px var(--mono); color: var(--ink-2); }
+/* Débit en direct : puce à largeur stable (chiffres tabulaires) et graphique de la dernière minute */
+.chip.live { font-variant-numeric: tabular-nums; white-space: pre; }
+.traffic { margin-top: 16px; max-width: 560px; }
+.traffic svg { display: block; width: 100%; height: 56px; border-radius: calc(8px * var(--rk)); background: var(--sunk); }
+.traffic .down { fill: color-mix(in srgb, var(--focus) 18%, transparent); stroke: var(--focus); stroke-width: 1.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.traffic .up { fill: none; stroke: var(--led); stroke-width: 1.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.traffic-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0 0; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.traffic-legend b { color: var(--ink); font-weight: 600; }
+.traffic-legend .key { display: inline-block; width: 10px; height: 3px; margin-right: 6px; vertical-align: middle; border-radius: 2px; }
+.traffic-legend .key.down { background: var(--focus); }
+.traffic-legend .key.up { background: var(--led); }
+.traffic-wait { margin: 0; font-size: 12px; color: var(--muted); }
 
 .empty { padding: 28px 8px; text-align: center; color: var(--muted); }
 .empty b { display: block; color: var(--ink); font-size: 15px; margin-bottom: 2px; }
@@ -177,7 +199,7 @@ kbd { font: 11px var(--mono); color: var(--muted); border: 1px solid var(--line-
 .meter { height: 8px; border-radius: calc(8px * var(--rk)); background: var(--sunk); overflow: hidden; }
 .meter i { display: block; height: 100%; border-radius: inherit; background: var(--led); transition: width .6s; }
 .meter.low i { background: var(--amber); }
-.meter.charging i { background-image: linear-gradient(90deg, transparent 0 40%, #ffffff55 50%, transparent 60% 100%); background-size: 200% 100%; animation: charge 2.2s linear infinite; }
+.meter.charging i { background-image: linear-gradient(90deg, transparent 0 40%, #ffffff55 50%, transparent 60% 100%); background-size: 200% 100%; animation: charge 2.2s linear 3; }
 @keyframes charge { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 .kv { display: grid; gap: 0; margin: 0; }
 .kv div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 13px; }
@@ -384,6 +406,8 @@ kbd { font: 11px var(--mono); color: var(--muted); border: 1px solid var(--line-
 }
 @media (max-width: 640px) {
   .bar-in, .page { padding-left: 16px; padding-right: 16px; }
+  .bar { padding-right: 114px; }
+  .winctl button { width: 38px; }
   .live em, kbd { display: none; }
   .card { padding: 16px; }
   .card-head { flex-wrap: wrap; }
@@ -397,3 +421,25 @@ kbd { font: 11px var(--mono); color: var(--muted); border: 1px solid var(--line-
   .details { padding-left: 4px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* Prise d'un écran (« Branché sur ») */
+.out-pick { display: grid; gap: 4px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.out-pick label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); }
+.out-pick select { flex: 1 1 220px; min-width: 0; max-width: 100%; height: 30px; padding: 0 8px; border: 1px solid var(--line); border-radius: calc(8px * var(--rk));
+  background: var(--card); color: var(--ink); font: inherit; font-size: 13px; }
+.out-pick select:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.out-pick small { color: var(--muted); font-size: 12px; }
+
+/* Mesure de la consommation d'un écran */
+.style-panel.measure { width: min(480px, calc(100vw - 32px)); }
+.me-body { padding: 16px 20px; display: grid; gap: 12px; }
+.me-body p { margin: 0; font-size: 13px; }
+.me-text { font-size: 14px !important; font-weight: 600; }
+.me-text.big { font-size: 17px !important; }
+.me-steps { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; counter-reset: me; }
+.me-steps li { flex: 1; padding: 6px 8px; border-radius: calc(8px * var(--rk)); background: var(--sunk); color: var(--muted); font-size: 12px; counter-increment: me; }
+.me-steps li::before { content: counter(me) ". "; }
+.me-steps li.now { background: color-mix(in srgb, var(--focus) 14%, transparent); color: var(--ink); font-weight: 600; }
+.me-steps li.ok { color: var(--led); }
+.me-bar { height: 6px; border-radius: 3px; background: var(--sunk); overflow: hidden; }
+.me-bar i { display: block; height: 100%; background: var(--focus); transition: width .9s linear; }

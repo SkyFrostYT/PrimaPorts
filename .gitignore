@@ -11,3 +11,7 @@ data/
 # Système
 Thumbs.db
 desktop.ini
+
+# Rust / Tauri
+target/
+src-tauri/gen/

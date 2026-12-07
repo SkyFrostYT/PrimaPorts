@@ -44,10 +44,12 @@
   const CATEGORY_COLORS = {
     storage: '#ea580c', display: '#2563eb', keyboard: '#7c3aed', mouse: '#db2777', gamepad: '#dc2626', audio: '#0d9488',
     camera: '#9333ea', phone: '#0e7490', network: '#4f46e5', printer: '#64748b', power: '#16a34a', usb: '#475569',
+    dock: '#0f766e',
   };
   const EMOJI = {
     storage: '💾', display: '🖥️', keyboard: '⌨️', mouse: '🖱️', gamepad: '🎮', audio: '🎧',
     camera: '📷', phone: '📱', network: '🌐', printer: '🖨️', power: '🔌', usb: '🔗',
+    dock: '🧩',
   };
 
   const OPTIONS = {

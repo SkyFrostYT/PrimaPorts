@@ -1,5 +1,59 @@
 # Journal des changements
 
+## 2.3.0 — Écrans USB‑C : la bonne prise, et leur consommation
+
+- **Écran USB‑C affiché en « DisplayPort » : corrigé.** Un écran portable (sans hub ni appareil USB) ne laisse aucune trace USB. Sur un PC portable, qui n'a presque jamais de prise DisplayPort, il est maintenant affiché en USB‑C : sur la seule prise USB‑C libre quand il n'y en a qu'une, sinon « par une des prises USB‑C ».
+- **« Branché sur » dans la fiche d'un écran** : choisissez la prise (une prise USB‑C du PC, la station d'accueil, ou une prise DisplayPort / HDMI). PrimaPorts retient la **sortie vidéo** du PC (carte graphique et connecteur), qui mène toujours à la même prise : tout écran branché ensuite au même endroit est reconnu, et s'il y a une station sur cette prise, l'écran est rangé dans la station.
+- **Apprentissage automatique** : quand un écran est reconnu sur un indice sûr (son hub, son Billboard), sa sortie vidéo est mémorisée. Un autre écran, sans aucune trace USB, branché plus tard sur la même prise est alors placé directement, même avec une station branchée à côté. Un choix fait par vous n'est jamais remplacé.
+- Le hub générique d'un écran que vous désignez comme « branché directement » n'est plus pris pour une station d'accueil.
+- Une station sur une prise USB‑A (DisplayLink) ne rend plus ambiguë la place d'un écran DisplayPort.
+- **Consommation d'un écran** : un écran portable sans alimentation tire son courant du PC, et Windows ne donne pas cette puissance. Le bouton « Mesurer sa consommation » de sa fiche la mesure sur batterie, guidé pas à pas (avec l'écran, puis sans) : environ une minute et demie. Le résultat est retenu pour ce modèle d'écran, affiché dans sa fiche et compté dans la puissance de la prise et des appareils USB.
+
+## 2.2.0 — Réseau en direct, écrans mieux placés
+
+- **Débit en direct de toutes les connexions** : Ethernet (carte du PC, adaptateur ou station USB), Wi‑Fi, réseau mobile 4G/5G, partage de connexion d'un téléphone (USB ou Bluetooth). Chaque connexion affiche son débit reçu et envoyé, mis à jour chaque seconde, et sa fiche un graphique de la dernière minute avec la pointe.
+- **Wi‑Fi** : nom du réseau, qualité du signal (en direct), norme (Wi‑Fi 4, 5, 6, 6E, 7), bande (2,4 / 5 / 6 GHz), canal et vitesses de liaison en réception et en envoi.
+- Le partage de connexion USB d'un téléphone est nommé comme tel (au lieu de « Remote NDIS based Internet Sharing Device »).
+- Le débit n'est relevé que fenêtre ouverte : fenêtre fermée, aucun coût. Wi‑Fi et 4G/5G n'envoient ni notification ni ligne de journal (ils vont et viennent seuls). Le nom du réseau Wi‑Fi est retiré des exports anonymes.
+- **Correction : écran branché directement sur une prise USB‑C du PC rangé à tort dans la station d'accueil.** Le hub intégré à un écran est maintenant reconnu même quand sa puce est générique (appareil du fabricant de l'écran ou à son nom derrière le hub), et un écran n'est attribué à une prise ou à une station que sur un indice sûr. Sinon, sa fiche dit qu'il peut être sur la station ou directement sur le PC.
+- Le modèle d'une station peut aussi être lu sur l'une de ses parties (« Dell Dock WD19 »).
+
+## 2.1.0 — Stations d'accueil
+
+- **Stations d'accueil reconnues** : docks USB‑C (Lenovo ThinkPad, Dell, HP, Anker, UGREEN, génériques…), stations USB DisplayLink, stations Thunderbolt, adaptateurs multiport USB‑C. La station apparaît comme un seul appareil (« ThinkPad USB-C Dock Gen2 » quand Windows donne le modèle, sinon « Station d'accueil USB‑C » avec son fabricant), avec un résumé (« 2 écrans · 3 appareils ») et la liste de ce qu'elle contient.
+- Les appareils branchés sur une station (ou sur le hub intégré d'un écran) sont rangés juste en dessous, en retrait, avec « Branché sur : … » dans leur fiche.
+- **Plusieurs écrans sur une même station** : ils sont tous rattachés à la prise USB‑C de la station (avant, un seul écran par prise, et aucun quand la station en portait deux).
+- **Stations Thunderbolt 3** : leur contrôleur USB n'ajoute plus de fausses prises au PC ; leurs appareils, leurs écrans et leur carte réseau sont rattachés à la station.
+- Une seule notification quand une station est branchée ou débranchée, au lieu d'une par appareil.
+- Conseil adapté : un disque ralenti par la station est signalé comme tel, avec une prise USB 3 du PC à utiliser.
+- Diagnostic : l'export JSON indique les prises qui appartiennent à une station Thunderbolt.
+
+## 2.0.0 — Réécrit en Rust : PrimaPorts ne consomme presque plus rien
+
+Même application, mêmes fonctions, mais un moteur entièrement nouveau.
+
+Mesuré sur la même machine Windows (intégration continue, workflow `bench.yml`) :
+
+| | 1.3.0 (Electron) | 2.0.0 (Rust) |
+| --- | --- | --- |
+| Fenêtre cachée : processus | 8 | **1** |
+| Fenêtre cachée : mémoire privée | 329 Mo | **2,7 Mo** |
+| Fenêtre cachée : processeur sur 30 s au repos | 172 ms | **0 ms** |
+| Fenêtre ouverte : mémoire privée | 364 Mo | **106 Mo** |
+| Une analyse (lancement compris) | 2,6 s | **44 ms** |
+| Installeur | 107 Mo | **1,8 Mo** |
+| Version portable | 97 Mo | **5,7 Mo** |
+
+- **Plus d'Electron** : l'application est construite avec Tauri 2 et utilise le moteur web WebView2 déjà présent dans Windows, au lieu d'embarquer son propre Chromium. Installeur et programme beaucoup plus petits.
+- **Plus de PowerShell ni de WMI** : toute la collecte (prises USB, vitesse, puissance, écrans et EDID, batterie, réseau filaire, disques, audio, Bluetooth) est faite en Rust en appelant directement Windows. Une analyse prend quelques dizaines de millisecondes au lieu de ~0,4 s, sans lancer aucun processus.
+- **Aucune analyse inutile** : Windows prévient PrimaPorts à chaque branchement, passage secteur / batterie, câble réseau ou prise jack. Entre deux événements, PrimaPorts dort (contrôle de sécurité toutes les 30 s fenêtre ouverte, toutes les 5 min sinon).
+- **Fenêtre fermée, mémoire rendue** : la fenêtre est détruite 30 s après avoir été cachée et recréée instantanément à la réouverture. Il ne reste près de l'horloge qu'un programme de quelques mégaoctets.
+- Nouvelle barre de titre intégrée (réduire, agrandir, fermer), déplaçable, double-clic pour agrandir. Zoom `Ctrl +` / `Ctrl -` / `Ctrl 0` conservé.
+- Éjection des disques USB faite directement par Windows (Configuration Manager), sans script intermédiaire.
+- Données conservées : journal, réglages, surnoms, appareils silencieux, puissance du chargeur restent dans `%APPDATA%\PrimaPorts`.
+- **Mise à jour depuis la 1.x** : désinstaller d'abord la 1.x. L'apparence choisie et le schéma du PC sont à refaire une fois.
+- Pour les développeurs : `primaports-collect` (instantané JSON, `--bench`), `tools/compare.ps1` (comparaison avec l'ancien collecteur), `tools/measure.ps1` (mémoire et processeur), workflow `bench.yml` (1.3.0 contre 2.0.0).
+
 ## 1.3.0 — Conseils, schéma du PC, vos appareils
 
 - **Conseils** (sous les prises, discrets et masquables) :

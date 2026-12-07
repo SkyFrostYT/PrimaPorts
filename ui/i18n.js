@@ -51,7 +51,7 @@
       'info.note.usbc-dp-alt': 'Branché en DisplayPort par cette prise USB‑C (mode alternatif)',
       'info.note.usbc-dp-probable': 'Très probablement branché en DisplayPort par cette prise USB‑C (mode alternatif)',
       'info.note.usbc-usb4': 'DisplayPort transporté par USB4 / Thunderbolt sur cette prise USB‑C',
-      'info.supply': 'Alimentation', 'info.supply.usbc-pd': 'Un écran branché sur secteur ne consomme rien sur le PC, et peut même le recharger par USB‑C. Windows ne donne pas la puissance échangée (USB Power Delivery) : si l’écran recharge le PC, elle apparaît dans le panneau Alimentation.',
+      'info.supply': 'Alimentation', 'info.supply.usbc-pd': 'Un écran portable sans alimentation tire son courant du PC : Windows ne donne pas cette puissance, mais PrimaPorts la mesure sur batterie (bouton ci-dessous). Un écran branché sur secteur ne consomme rien sur le PC, et peut même le recharger par USB‑C : c’est alors visible dans le panneau Alimentation.',
       'info.byHub': 'fournie par le hub, qui a sa propre alimentation',
       'info.portPower': 'Puissance de la prise (max déclaré)',
       'ports.wireless': 'Sans fil', 'ports.many': '{n} appareils', 'ports.toBattery': '{w} W vers la batterie', 'ports.ac': 'Secteur',
@@ -82,9 +82,36 @@
       'cat.storage': 'Stockage', 'cat.display': 'Écran', 'cat.keyboard': 'Clavier', 'cat.mouse': 'Souris', 'cat.gamepad': 'Manette', 'cat.audio': 'Audio',
       'cat.camera': 'Caméra', 'cat.phone': 'Téléphone', 'cat.network': 'Réseau', 'cat.printer': 'Imprimante', 'cat.power': 'Alimentation',
       'cat.usb': 'Périphérique',
-      'name.charger': 'Chargeur secteur',
+      'name.charger': 'Chargeur secteur', 'name.usbTether': 'Partage de connexion du téléphone (USB)',
+      'name.dock': 'Station d’accueil USB‑C', 'name.dockUsb': 'Station d’accueil USB', 'name.dockTb': 'Station d’accueil Thunderbolt',
+      'name.adapter': 'Adaptateur multiport USB‑C', 'cat.dock': 'Station d’accueil', 'port.thunderbolt': 'Thunderbolt',
+      'info.dock': 'Branché sur', 'info.contents': 'Contenu', 'info.controller': 'Contrôleur USB',
+      'info.note.usbc-dock': 'Relié à la station d’accueil (DisplayPort par USB‑C)',
+      'info.note.dock-tb': 'Relié à la station d’accueil Thunderbolt',
+      'info.note.usbc-or-dock': 'En DisplayPort, sur la station d’accueil ou directement sur le PC : Windows ne dit pas lequel. Indiquez-le dans « Branché sur » ci-dessous, PrimaPorts s’en souviendra.',
+      'info.note.usbc-which': 'En DisplayPort par une des prises USB‑C du PC (mode alternatif) : Windows ne dit pas laquelle. Indiquez-la dans « Branché sur » ci-dessous, PrimaPorts s’en souviendra.',
+      'info.note.usbc-dp-known': 'Branché en DisplayPort par cette prise USB‑C (sortie vidéo déjà reconnue)',
+      'info.note.usbc-dp-user': 'Branché par cette prise USB‑C (indiqué par vous)',
+      'info.note.pc-port': 'Branché sur une prise DisplayPort ou HDMI du PC (indiqué par vous)',
+      'info.measured': 'Consommation mesurée', 'info.measuredValue': 'environ {w} W, tirés du PC (mesurée le {date})',
+      'out.label': 'Branché sur', 'out.auto': 'Automatique (PrimaPorts devine)', 'out.port': 'Directement sur la prise {port}',
+      'out.dock': 'La station d’accueil « {name} » ({port})', 'out.portDock': 'Directement sur la prise {port} : la « station » est le hub de l’écran',
+      'out.other': 'Une prise DisplayPort ou HDMI du PC', 'out.help': 'Windows ne dit pas par quelle prise passe l’image : indiquez-la une fois, PrimaPorts la reconnaîtra ensuite pour tout écran branché au même endroit.',
+      'act.measure': 'Mesurer sa consommation', 'act.remeasure': 'Mesurer à nouveau',
+      'me.title': 'Consommation de {name}', 'me.intro': 'Windows ne donne pas la puissance qu’un écran tire du PC. PrimaPorts la mesure sur batterie : consommation du PC avec l’écran, puis sans. Comptez une minute et demie.',
+      'me.step.battery': 'Sur batterie', 'me.step.with': 'Avec l’écran', 'me.step.without': 'Sans l’écran',
+      'me.battery': 'Débranchez le chargeur du PC : Windows ne mesure la consommation que sur batterie.',
+      'me.replug': 'Branchez l’écran pour commencer.', 'me.settle': 'Mesure dans un instant… Laissez le PC au repos.',
+      'me.with': 'Mesure avec l’écran branché… Ne touchez à rien.', 'me.unplug': 'Débranchez maintenant l’écran (laissez le chargeur débranché).',
+      'me.without': 'Mesure sans l’écran… Ne touchez à rien.', 'me.pc': 'Le PC consomme {w} W',
+      'me.done': 'Votre écran consomme environ {w} W, tirés du PC.', 'me.none': 'L’écran ne tire presque rien du PC : il a sans doute sa propre alimentation.',
+      'me.note': 'Mesure indicative : elle comprend le travail de la carte graphique pour cet écran. Vous pouvez rebrancher l’écran et le chargeur.',
+      'me.fail': 'Windows ne donne pas la consommation de la batterie de ce PC : mesure impossible.', 'me.cancel': 'Annuler', 'me.close': 'Fermer',
+      'dock.displays': '{n} écran', 'dock.displaysMany': '{n} écrans', 'dock.devices': '{n} appareil', 'dock.devicesMany': '{n} appareils',
+      'dock.empty': 'Rien de branché dessus', 'dock.noPort': 'Prise Thunderbolt du PC',
       'port.n': ' n°{n}', 'port.power': "Prise d'alimentation", 'port.jack': 'Jack 3,5 mm', 'port.ethernet': 'Ethernet (RJ45)',
-      'port.ethernet-usb': 'Ethernet (USB)', 'port.wireless-display': 'Écran sans fil', 'port.video': 'Vidéo', 'port.ac': 'Secteur',
+      'port.ethernet-usb': 'Ethernet (USB)', 'port.wifi': 'Wi‑Fi', 'port.cellular': 'Réseau mobile', 'port.usb-tether': 'Partage de connexion (USB)',
+      'port.bluetooth-pan': 'Partage de connexion (Bluetooth)', 'port.wireless-display': 'Écran sans fil', 'port.video': 'Vidéo', 'port.ac': 'Secteur',
       'port.upTo': 'jusqu’à {v}', 'port.atLeast': '{v} ou plus',
       'info.port': 'Prise', 'info.speed': 'Vitesse négociée', 'info.power': 'Puissance demandée', 'info.powerValue': '{w} W max ({ma} mA sous 5 V)',
       'info.selfPowered': 'Alimentation propre (secteur ou batterie)', 'info.battery': 'Batterie', 'info.usbId': 'Identifiant',
@@ -95,7 +122,11 @@
       'info.model': 'Modèle', 'info.diagonal': 'Diagonale', 'info.made': 'Fabriqué', 'info.madeValue': '{year}, semaine {week}',
       'info.note': 'Remarque', 'info.note.usbc-dp': 'Via la prise USB‑C (DisplayPort alternatif) ou un port DisplayPort',
       'info.btAddress': 'Adresse', 'info.audio': 'Audio', 'info.role': 'Rôle', 'info.role.in': 'Entrée (micro)', 'info.role.out': 'Sortie',
-      'info.iface': 'Interface', 'info.mac': 'Adresse MAC', 'info.rate': 'Débit', 'info.charge': 'Recharge de la batterie',
+      'info.iface': 'Interface', 'info.mac': 'Adresse MAC', 'info.rate': 'Vitesse de la liaison',
+      'info.ssid': 'Réseau Wi‑Fi', 'info.signal': 'Signal', 'info.signal.4': 'excellent', 'info.signal.3': 'bon', 'info.signal.2': 'moyen', 'info.signal.1': 'faible',
+      'info.wifiGen': 'Norme', 'info.band': 'Bande', 'info.channel': 'Canal', 'info.txRate': 'Vitesse de la liaison (envoi)',
+      'net.live': 'Débit en direct', 'net.down': 'Reçu', 'net.up': 'Envoyé', 'net.peak': 'Pointe sur une minute', 'net.wait': 'Mesure du débit…',
+      'net.graph': 'Débit reçu et envoyé sur la dernière minute', 'info.charge': 'Recharge de la batterie',
       'info.charge.full': 'Batterie pleine, maintien', 'info.windowsId': 'Identifiant Windows',
       'size.units': ['o', 'Ko', 'Mo', 'Go', 'To'],
       'tray.open': 'Ouvrir PrimaPorts', 'tray.refresh': 'Réanalyser', 'tray.login': 'Lancer au démarrage de Windows', 'tray.quit': 'Quitter',
@@ -107,6 +138,7 @@
       'export.cols': ['Appareil', 'Type', 'Marque', 'Prise', 'Vitesse', 'Puissance (W)', 'Batterie (%)', 'Identifiant'],
       'export.filter.csv': 'Tableur CSV', 'export.filter.json': 'Données JSON', 'export.filter.txt': 'Texte',
       'menu.settings': 'Paramètres…', 'bar.settings': 'Paramètres',
+      'win.minimize': 'Réduire', 'win.maximize': 'Agrandir', 'win.close': 'Fermer (PrimaPorts reste près de l’horloge)',
       'tab.appearance': 'Apparence', 'tab.general': 'Paramètres',
       'set.notif': 'Notifications', 'set.notify': 'Notifications Windows', 'set.notify.d': 'Quand la fenêtre est cachée ou en arrière-plan.',
       'set.notifyPlug': 'Branchements et débranchements', 'set.notifyAdvice': 'Conseils (appareil ralenti, prise trop sollicitée)',
@@ -123,6 +155,7 @@
       'adv.speed': 'Peut aller plus vite',
       'adv.speed.usb2-port': '{name} fonctionne à {rate} alors qu’il est compatible {cap} : la prise {port} est en USB 2.',
       'adv.speed.hub': '{name} fonctionne à {rate} alors qu’il est compatible {cap} : le hub sur lequel il est branché le ralentit.',
+      'adv.speed.dock': '{name} fonctionne à {rate} alors qu’il est compatible {cap} : la station d’accueil le limite. Une prise USB 3 du PC lui ferait gagner du temps.',
       'adv.speed.cable': '{name} fonctionne à {rate} alors qu’il est compatible {cap} : le câble ou l’adaptateur est sans doute en USB 2.',
       'adv.speed.gen1': '{name} fonctionne à {rate} alors qu’il est compatible {cap} : la prise ou le câble le limitent.',
       'adv.speed.unknown': '{name} fonctionne à {rate} alors qu’il est compatible {cap}.',
@@ -187,7 +220,7 @@
       'info.note.usbc-dp-alt': 'Connected as DisplayPort through this USB‑C port (alternate mode)',
       'info.note.usbc-dp-probable': 'Most likely connected as DisplayPort through this USB‑C port (alternate mode)',
       'info.note.usbc-usb4': 'DisplayPort carried over USB4 / Thunderbolt on this USB‑C port',
-      'info.supply': 'Power', 'info.supply.usbc-pd': 'A mains-powered display draws nothing from the PC, and may even charge it over USB‑C. Windows does not report the power exchanged (USB Power Delivery): if the display charges the PC, it shows up in the Power panel.',
+      'info.supply': 'Power', 'info.supply.usbc-pd': 'A portable display with no power supply draws its power from the PC: Windows does not report it, but PrimaPorts measures it on battery (button below). A mains-powered display draws nothing from the PC, and may even charge it over USB‑C: this then shows up in the Power panel.',
       'info.byHub': 'supplied by the hub, which has its own power',
       'info.portPower': 'Port power (declared max)',
       'ports.wireless': 'Wireless', 'ports.many': '{n} devices', 'ports.toBattery': '{w} W to the battery', 'ports.ac': 'Mains power',
@@ -218,9 +251,36 @@
       'cat.storage': 'Storage', 'cat.display': 'Display', 'cat.keyboard': 'Keyboard', 'cat.mouse': 'Mouse', 'cat.gamepad': 'Controller', 'cat.audio': 'Audio',
       'cat.camera': 'Camera', 'cat.phone': 'Phone', 'cat.network': 'Network', 'cat.printer': 'Printer', 'cat.power': 'Power',
       'cat.usb': 'Device',
-      'name.charger': 'AC charger',
+      'name.charger': 'AC charger', 'name.usbTether': 'Phone tethering (USB)',
+      'name.dock': 'USB‑C dock', 'name.dockUsb': 'USB dock', 'name.dockTb': 'Thunderbolt dock',
+      'name.adapter': 'USB‑C multiport adapter', 'cat.dock': 'Dock', 'port.thunderbolt': 'Thunderbolt',
+      'info.dock': 'Plugged into', 'info.contents': 'Contents', 'info.controller': 'USB controller',
+      'info.note.usbc-dock': 'Connected through the dock (DisplayPort over USB‑C)',
+      'info.note.dock-tb': 'Connected through the Thunderbolt dock',
+      'info.note.usbc-or-dock': 'Over DisplayPort, through the dock or straight into the PC: Windows does not say which. Set it in “Plugged into” below and PrimaPorts will remember.',
+      'info.note.usbc-which': 'Over DisplayPort through one of the PC’s USB‑C ports (alternate mode): Windows does not say which. Set it in “Plugged into” below and PrimaPorts will remember.',
+      'info.note.usbc-dp-known': 'Connected as DisplayPort through this USB‑C port (video output already recognized)',
+      'info.note.usbc-dp-user': 'Connected through this USB‑C port (set by you)',
+      'info.note.pc-port': 'Connected to a DisplayPort or HDMI port of the PC (set by you)',
+      'info.measured': 'Measured consumption', 'info.measuredValue': 'about {w} W, drawn from the PC (measured on {date})',
+      'out.label': 'Plugged into', 'out.auto': 'Automatic (PrimaPorts guesses)', 'out.port': 'Straight into the {port} port',
+      'out.dock': 'The “{name}” dock ({port})', 'out.portDock': 'Straight into the {port} port: the “dock” is the display’s hub',
+      'out.other': 'A DisplayPort or HDMI port of the PC', 'out.help': 'Windows does not say which port carries the picture: set it once and PrimaPorts will recognize it for any display plugged into the same place.',
+      'act.measure': 'Measure its consumption', 'act.remeasure': 'Measure again',
+      'me.title': '{name}: consumption', 'me.intro': 'Windows does not report the power a display draws from the PC. PrimaPorts measures it on battery: the PC’s consumption with the display, then without. It takes about a minute and a half.',
+      'me.step.battery': 'On battery', 'me.step.with': 'With the display', 'me.step.without': 'Without the display',
+      'me.battery': 'Unplug the PC’s charger: Windows only measures consumption on battery.',
+      'me.replug': 'Plug the display in to start.', 'me.settle': 'Measuring in a moment… Leave the PC idle.',
+      'me.with': 'Measuring with the display plugged in… Do not touch anything.', 'me.unplug': 'Now unplug the display (keep the charger unplugged).',
+      'me.without': 'Measuring without the display… Do not touch anything.', 'me.pc': 'The PC draws {w} W',
+      'me.done': 'Your display draws about {w} W from the PC.', 'me.none': 'The display draws almost nothing from the PC: it probably has its own power supply.',
+      'me.note': 'Indicative measurement: it includes the graphics work for this display. You can plug the display and the charger back in.',
+      'me.fail': 'Windows does not report this PC’s battery consumption: no measurement possible.', 'me.cancel': 'Cancel', 'me.close': 'Close',
+      'dock.displays': '{n} display', 'dock.displaysMany': '{n} displays', 'dock.devices': '{n} device', 'dock.devicesMany': '{n} devices',
+      'dock.empty': 'Nothing plugged in', 'dock.noPort': 'PC Thunderbolt port',
       'port.n': ' #{n}', 'port.power': 'Power input', 'port.jack': '3.5 mm jack', 'port.ethernet': 'Ethernet (RJ45)',
-      'port.ethernet-usb': 'Ethernet (USB)', 'port.wireless-display': 'Wireless display', 'port.video': 'Video', 'port.ac': 'Mains power',
+      'port.ethernet-usb': 'Ethernet (USB)', 'port.wifi': 'Wi‑Fi', 'port.cellular': 'Mobile network', 'port.usb-tether': 'Tethering (USB)',
+      'port.bluetooth-pan': 'Tethering (Bluetooth)', 'port.wireless-display': 'Wireless display', 'port.video': 'Video', 'port.ac': 'Mains power',
       'port.upTo': 'up to {v}', 'port.atLeast': '{v} or more',
       'info.port': 'Port', 'info.speed': 'Negotiated speed', 'info.power': 'Requested power', 'info.powerValue': '{w} W max ({ma} mA at 5 V)',
       'info.selfPowered': 'Self-powered (mains or battery)', 'info.battery': 'Battery', 'info.usbId': 'Identifier',
@@ -231,7 +291,11 @@
       'info.model': 'Model', 'info.diagonal': 'Diagonal', 'info.made': 'Manufactured', 'info.madeValue': '{year}, week {week}',
       'info.note': 'Note', 'info.note.usbc-dp': 'Through the USB‑C port (DisplayPort Alt Mode) or a DisplayPort port',
       'info.btAddress': 'Address', 'info.audio': 'Audio', 'info.role': 'Role', 'info.role.in': 'Input (microphone)', 'info.role.out': 'Output',
-      'info.iface': 'Interface', 'info.mac': 'MAC address', 'info.rate': 'Link speed', 'info.charge': 'Battery charging',
+      'info.iface': 'Interface', 'info.mac': 'MAC address', 'info.rate': 'Link speed',
+      'info.ssid': 'Wi‑Fi network', 'info.signal': 'Signal', 'info.signal.4': 'excellent', 'info.signal.3': 'good', 'info.signal.2': 'fair', 'info.signal.1': 'weak',
+      'info.wifiGen': 'Standard', 'info.band': 'Band', 'info.channel': 'Channel', 'info.txRate': 'Link speed (upload)',
+      'net.live': 'Live throughput', 'net.down': 'Received', 'net.up': 'Sent', 'net.peak': 'Peak over one minute', 'net.wait': 'Measuring throughput…',
+      'net.graph': 'Received and sent throughput over the last minute', 'info.charge': 'Battery charging',
       'info.charge.full': 'Battery full, maintaining', 'info.windowsId': 'Windows identifier',
       'size.units': ['B', 'KB', 'MB', 'GB', 'TB'],
       'tray.open': 'Open PrimaPorts', 'tray.refresh': 'Rescan', 'tray.login': 'Start with Windows', 'tray.quit': 'Quit',
@@ -243,6 +307,7 @@
       'export.cols': ['Device', 'Type', 'Brand', 'Port', 'Speed', 'Power (W)', 'Battery (%)', 'Identifier'],
       'export.filter.csv': 'CSV spreadsheet', 'export.filter.json': 'JSON data', 'export.filter.txt': 'Text',
       'menu.settings': 'Settings…', 'bar.settings': 'Settings',
+      'win.minimize': 'Minimize', 'win.maximize': 'Maximize', 'win.close': 'Close (PrimaPorts stays in the notification area)',
       'tab.appearance': 'Appearance', 'tab.general': 'Settings',
       'set.notif': 'Notifications', 'set.notify': 'Windows notifications', 'set.notify.d': 'When the window is hidden or in the background.',
       'set.notifyPlug': 'Plugging and unplugging', 'set.notifyAdvice': 'Tips (slowed-down device, overloaded port)',
@@ -259,6 +324,7 @@
       'adv.speed': 'Could be faster',
       'adv.speed.usb2-port': '{name} runs at {rate} although it supports {cap}: port {port} is USB 2.',
       'adv.speed.hub': '{name} runs at {rate} although it supports {cap}: the hub it is plugged into slows it down.',
+      'adv.speed.dock': '{name} runs at {rate} although it supports {cap}: the dock limits it. A USB 3 port on the PC would make it faster.',
       'adv.speed.cable': '{name} runs at {rate} although it supports {cap}: the cable or adapter is probably USB 2.',
       'adv.speed.gen1': '{name} runs at {rate} although it supports {cap}: the port or the cable limits it.',
       'adv.speed.unknown': '{name} runs at {rate} although it supports {cap}.',
@@ -299,6 +365,15 @@
       return `${Number(v).toLocaleString(S.locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} ${S['size.units'][i]}`;
     };
     const rate = mbps => mbps >= 1000 ? `${num(mbps / 1000)} Gbit/s` : `${num(mbps)} Mbit/s`;
+    // Débit mesuré, en bits par seconde : « 850 kbit/s », « 12,4 Mbit/s »
+    const bitrate = bps => {
+      if (!(bps > 0)) return `0 kbit/s`;
+      if (bps < 1e6) return `${num(bps / 1e3, bps < 1e4 ? 1 : 0)} kbit/s`;
+      if (bps < 1e9) return `${num(bps / 1e6, bps < 1e8 ? 1 : 0)} Mbit/s`;
+      return `${num(bps / 1e9, 2)} Gbit/s`;
+    };
+    const signal = v => `${v} % · ${t('info.signal.' + (v >= 80 ? 4 : v >= 60 ? 3 : v >= 40 ? 2 : 1))}`;
+    const WIFI_IEEE = { 4: 'n', 5: 'ac', 6: 'ax', 7: 'be' };
     const usbGen = mbps => mbps >= 5000 ? 'USB 3' : mbps >= 480 ? 'USB 2.0' : 'USB 1.1';
     const speed = mbps => `${usbGen(mbps)} · ${rate(mbps)}`;
 
@@ -351,9 +426,16 @@
     const category = c => t('cat.' + c);
 
     // Lignes de détail d'un appareil : [libellé, valeur, police à chasse fixe ?]
-    function infoRows(d, ports) {
+    function infoRows(d, ports, devices) {
       const rows = [];
       if (d.alias) rows.push([t('info.originalName'), originalName(d)]);
+      // Station d'accueil : ce qui est branché dessus ; appareil : la station (ou l'écran) qui le porte
+      if (devices && d.category === 'dock') {
+        const inside = devices.filter(x => x.dock === d.id).map(deviceName);
+        rows.push([t('info.contents'), inside.length ? inside.join(' · ') : t('dock.empty')]);
+      }
+      const host = devices && d.dock ? devices.find(x => x.id === d.dock) : null;
+      if (host) rows.push([t('info.dock'), deviceName(host)]);
       const port = ports && d.portRef ? ports.find(p => p.id === d.portRef) : null;
       if (port) rows.push([t('info.port'), `${portLabel(port)} (${port.display === d.id ? t('ports.dpAlt') : portStandard(port)})`]);
       if (port && port.watts && port.deviceId === d.id && port.display !== d.id) rows.push([t('info.portPower'), `${num(port.watts)} W`]);
@@ -376,6 +458,13 @@
           case 'supply': rows.push([t('info.supply'), t('info.supply.' + v)]); break;
           case 'charge': rows.push([t('info.charge'), v === 'full' ? t('info.charge.full') : `${num(v)} W`]); break;
           case 'audio': audio.push(v); break;
+          case 'via': if (!host) rows.push([t('info.via'), String(v)]); break;   // la station suffit
+          case 'signal': rows.push([t('info.signal'), signal(v)]); break;
+          // Wi‑Fi 6 sur la bande des 6 GHz : « Wi‑Fi 6E »
+          case 'wifiGen': rows.push([t('info.wifiGen'), `Wi‑Fi ${v}${v === 6 && (d.info || []).some(([k, b]) => k === 'band' && b === '6') ? 'E' : ''}` + (WIFI_IEEE[v] ? ` (802.11${WIFI_IEEE[v]})` : '')]); break;
+          case 'band': rows.push([t('info.band'), `${v === '2.4' ? num(2.4) : v} GHz`]); break;
+          case 'txRate': rows.push([t('info.txRate'), rate(v)]); break;
+          case 'measured': rows.push([t('info.measured'), t('info.measuredValue', { w: num(v.w), date: v.at ? new Date(v.at).toLocaleDateString(S.locale, { day: 'numeric', month: 'short' }) : '?' })]); break;
           default: rows.push([t('info.' + k), String(v), k === 'mac' || k === 'btAddress']);
         }
       }
@@ -384,7 +473,7 @@
       return rows;
     }
 
-    return { lang, locale: S.locale, t, num, size, rate, speed, portLabel, portStandard, connLabel, deviceName, originalName, category, infoRows, advice, error };
+    return { lang, locale: S.locale, t, num, size, rate, bitrate, signal, speed, portLabel, portStandard, connLabel, deviceName, originalName, category, infoRows, advice, error };
   }
 
   return { create, resolve, languages: ['fr', 'en'], keys: lang => Object.keys(STRINGS[lang] || {}) };

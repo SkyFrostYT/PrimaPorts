@@ -1,75 +1,18 @@
 {
   "name": "primaports",
   "productName": "PrimaPorts",
-  "version": "1.3.0",
+  "version": "2.3.0",
   "description": "Les ports actifs de votre PC, en temps réel / Your PC's active ports, in real time.",
   "author": "PrimaPorts",
   "license": "UNLICENSED",
   "private": true,
-  "main": "app/main.js",
   "scripts": {
-    "start": "electron .",
-    "test": "node --test test/core.test.js test/privacy.test.js test/i18n.test.js test/style.test.js test/ports.test.js",
-    "dist": "electron-builder --win nsis portable --publish never"
-  },
-  "build": {
-    "appId": "fr.primatoria.primaports",
-    "productName": "PrimaPorts",
-    "copyright": "PrimaPorts",
-    "files": [
-      "app/**",
-      "ui/**",
-      "collector/**",
-      "package.json"
-    ],
-    "extraResources": [
-      {
-        "from": "collector",
-        "to": "collector",
-        "filter": [
-          "worker.ps1",
-          "watcher.ps1"
-        ]
-      }
-    ],
-    "directories": {
-      "output": "dist",
-      "buildResources": "build"
-    },
-    "win": {
-      "icon": "build/icon.ico",
-      "target": [
-        "nsis",
-        "portable"
-      ]
-    },
-    "nsis": {
-      "oneClick": false,
-      "perMachine": false,
-      "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true,
-      "shortcutName": "PrimaPorts",
-      "artifactName": "PrimaPorts-Setup-${version}.${ext}"
-    },
-    "portable": {
-      "artifactName": "PrimaPorts-${version}-portable.${ext}"
-    },
-    "electronLanguages": [
-      "fr",
-      "en-US"
-    ],
-    "compression": "maximum",
-    "electronFuses": {
-      "runAsNode": false,
-      "enableCookieEncryption": true,
-      "enableNodeOptionsEnvironmentVariable": false,
-      "enableNodeCliInspectArguments": false,
-      "enableEmbeddedAsarIntegrityValidation": true,
-      "onlyLoadAppFromAsar": true
-    }
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "test": "node --test \"test/*.test.js\"",
+    "test:rust": "cargo test --workspace"
   },
   "devDependencies": {
-    "electron": "^44.12.0",
-    "electron-builder": "^26.15.3"
+    "@tauri-apps/cli": "^2.13.0"
   }
 }
