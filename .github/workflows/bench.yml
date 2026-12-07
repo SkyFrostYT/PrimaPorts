@@ -4,7 +4,7 @@ name: Mesures
 
 on:
   push:
-    branches: [RustMain]
+    branches: [dev]
   workflow_dispatch:
 
 permissions:
